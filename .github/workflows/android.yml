@@ -28,7 +28,7 @@ jobs:
         if: failure()
         run: |
           python3 - <<'PY'
-          import glob, os, xml.etree.ElementTree as ET
+          import glob, os, zipfile, xml.etree.ElementTree as ET
           reports = glob.glob('**/build/test-results/**/*.xml', recursive=True)
           summary = ['## Gradle test diagnostics']
           for path in reports:
@@ -41,6 +41,10 @@ jobs:
                   if failure is not None:
                       detail = (failure.get('message') or failure.text or '').strip()
                       summary.append(f"- **{case.get('classname')}.{case.get('name')}** ({path}): {detail[:900]}")
+          for path in glob.glob('player/build/outputs/apk/release/*.apk'):
+              with zipfile.ZipFile(path) as apk:
+                  icons = [name for name in apk.namelist() if 'game_icon' in name]
+              summary.append(f'- Player APK icon entries: {icons or "NONE"}')
           text = chr(10).join(summary) if len(summary) > 1 else 'No JUnit failure XML found; inspect Gradle compilation/configuration output.'
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
               f.write(text + chr(10))
