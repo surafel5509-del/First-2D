@@ -24,7 +24,7 @@
           "name": "Player",
           "transform": {
             "x": -204,
-            "y": -51,
+            "y": -88.0,
             "layer": 4
           },
           "sprite": {
@@ -659,6 +659,51 @@
             "background": "1c283acc"
           },
           "group": "HUD"
+        },
+        {
+          "id": 24,
+          "name": "Ground",
+          "transform": {
+            "x": 0.0,
+            "y": -222.0,
+            "z": 0.0,
+            "rotation": 0.0,
+            "scaleX": 1.0,
+            "scaleY": 1.0
+          },
+          "body": {
+            "motion": "STATIC",
+            "collider": "BOX",
+            "width": 1800.0,
+            "height": 180.0,
+            "points": [
+              -32.0,
+              -32.0,
+              32.0,
+              -32.0,
+              0.0,
+              32.0
+            ],
+            "density": 1.0,
+            "friction": 0.6,
+            "restitution": 0.0,
+            "gravityScale": 1.0,
+            "sensor": false,
+            "lockRotation": false,
+            "category": 1,
+            "mask": 65535
+          },
+          "sprite": {
+            "image": "Sprites/Platform.png",
+            "width": 1800.0,
+            "height": 180.0,
+            "tint": "ffffffff",
+            "blend": "ALPHA",
+            "parallax": 1.0,
+            "region": "",
+            "normal": "",
+            "shader": ""
+          }
         }
       ]
     },

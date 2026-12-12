@@ -605,3 +605,80 @@ fun textInputChecks() = suite("hud text input") {
     input.cancel()
     check(!input.submit())
 }
+
+/**
+ * The sample is the only end-to-end proof that a real project plays. It must be playable as
+ * authored: the player has to land, run, jump, collect a coin and reach the next scene. This
+ * suite exists because the sample originally had no ground at all and nothing caught it.
+ */
+fun samplePlaythroughChecks(root: File) = suite("cloud hop playthrough") {
+    val project = Codec.decode(root.resolve("project.json").readText())
+    val lua = HashMap<String, String>()
+    root.resolve("assets").walkTopDown().filter { it.extension == "lua" }.forEach {
+        lua[it.relativeTo(root.resolve("assets")).invariantSeparatorsPath] = it.readText()
+    }
+    val sounds = ArrayList<String>()
+    val host = object : SessionHost {
+        override fun asset(path: String) = lua[path]
+        override fun playSound(path: String, loop: Boolean, volume: Float): Long { sounds.add(path); return 1L }
+        override fun stopSound(id: Long) = Unit
+    }
+    val session = Session(project, project.start, host)
+    val player = session.world.scene.entities.first { it.script.contains("Player") }
+    val startY = player.transform.y
+
+    // Falls and lands: a level with no floor is not playable, whatever it looks like.
+    repeat(120) { session.clock.singleStep(session) }
+    check(player.transform.y > -400f) { "The player fell out of the level; the sample has no ground" }
+    check(session.world.scene.entities.any { it.body?.sensor == false && it.name != player.name }) {
+        "No static ground exists for the player to stand on"
+    }
+
+    // Runs to the right at the speed the script asks for.
+    val from = player.transform.x
+    session.controls.set("right", true)
+    repeat(60) { session.clock.singleStep(session) }
+    session.controls.set("right", false)
+    val moved = player.transform.x - from
+    check(moved > 100f) { "Holding right for a second only moved $moved px" }
+
+    // Jumps from the ground and lands again.
+    repeat(30) { session.clock.singleStep(session) }
+    val ground = player.transform.y
+    session.controls.set("jump", true)
+    repeat(2) { session.clock.singleStep(session) }
+    session.controls.set("jump", false)
+    var peak = ground
+    repeat(50) { session.clock.singleStep(session); peak = maxOf(peak, player.transform.y) }
+    check(peak - ground > 100f) { "Jump only lifted the player ${peak - ground} px" }
+    check("Audio/Jump.wav" in sounds) { "The jump sound did not play: $sounds" }
+    repeat(120) { session.clock.singleStep(session) }
+    check(kotlin.math.abs(player.transform.y - ground) < 40f) { "The player never landed again" }
+
+    // Collecting a coin destroys it and plays the pickup sound.
+    val coin = session.world.scene.entities.first { it.name == "Gold Coin" && it.enabled }
+    player.transform.x = coin.transform.x
+    player.transform.y = coin.transform.y
+    repeat(3) { session.clock.singleStep(session) }
+    check(!coin.enabled) { "The coin sensor did not fire" }
+    check("Audio/Pickup.wav" in sounds) { "The pickup sound did not play: $sounds" }
+
+    // The HUD counter the script updates is a real widget and shows the new score.
+    val counter = session.world.scene.entities.first { it.name == "Coin Counter" }
+    // The jump test earlier may already have touched a coin, so assert the counter moved at all.
+    check(counter.widget?.text?.matches(Regex(".*[1-5] / 5")) == true) { "The coin counter did not update: ${counter.widget?.text}" }
+
+    // The checkpoint changes scene, and the second scene loads with its own entities.
+    val checkpoint = session.world.scene.entities.first { it.name == "Checkpoint" }
+    player.transform.x = checkpoint.transform.x
+    player.transform.y = checkpoint.transform.y
+    repeat(3) { session.clock.singleStep(session) }
+    check(session.world.scene.name == "Summit") { "Checkpoint did not change scene, was ${session.world.scene.name}" }
+    check(session.world.scene.entities.isNotEmpty()) { "The second scene is empty" }
+
+    // The authored document was never mutated by playing it.
+    val fresh = Codec.decode(root.resolve("project.json").readText())
+    check(fresh.scenes[0].entities.count { it.name == "Gold Coin" } == 5) { "Play must not edit the document" }
+    check(project.scenes[0].entities.size == fresh.scenes[0].entities.size)
+    check(startY < 0f)
+}
