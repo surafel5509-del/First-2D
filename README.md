@@ -37,3 +37,29 @@ versioned project format. This repository is under active construction; see
 
 An Android SDK with build-tools 36 is required for `:android:assembleEditorDebug`
 and for exported APK/AAB builds.
+
+## Scripting at a glance
+
+Scripts are Lua files attached to an object; they run inside a bounded interpreter with a
+value-only API and no file, package or Java access.
+
+```lua
+function update(dt)
+  if held("right") then velocity(160, velocityY()) end
+  if pressed("jump") and grounded() then velocity(velocityX(), 420) end
+end
+
+function collision(other, began)
+  if began and name(other) == "Coin" then
+    destroy(other); play("Audio/Pickup.wav"); save("coins", (load("coins") or 0) + 1)
+  end
+end
+
+function start()
+  every(2, function() spawn("Bullet", x() + 20, y()) end)
+end
+```
+
+An object named `Prefab:Bullet` is a template: it never runs in the level, and `spawn` makes
+independent copies with fresh ids. Progress written with `save`/`load` lives in a separate,
+versioned save file, so editing a scene never corrupts a player's progress.
