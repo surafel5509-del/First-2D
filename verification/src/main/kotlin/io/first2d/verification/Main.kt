@@ -13,6 +13,7 @@ fun main() {
     timerChecks()
     scriptApiSurfaceChecks()
     scriptEventChecks()
+    textInputChecks()
     scriptSaveChecks()
     assetChecks(sampleRoot())
     animationChecks(sampleRoot())

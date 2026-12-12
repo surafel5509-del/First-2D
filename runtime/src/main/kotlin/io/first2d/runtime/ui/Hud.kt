@@ -17,6 +17,8 @@ import io.first2d.runtime.graphics.View
  * [HudLayout] and the same boxes are hit-tested, so drawing and input cannot drift apart.
  */
 class Hud(private val resources: Resources) : Disposable {
+    /** Set by the Player so tapping an INPUT widget focuses the runtime text field. */
+    var focus: ((Int) -> Boolean)? = null
     private val batch = SpriteBatch(512)
     private val projection = Matrix4()
     private val boxes = ArrayList<HudBox>()
@@ -132,6 +134,11 @@ class Hud(private val resources: Resources) : Disposable {
                     pressed[pointer] = widget.event
                     controls.set(widget.event, true)
                     world.events.emit(GameEvent("ui", box.entity!!.id, 0, widget.event))
+                    return true
+                }
+                if (widget.kind == WidgetKind.INPUT && box.contains(px, py)) {
+                    // Touch on a field focuses it; the Player feeds the actual keystrokes.
+                    focus?.invoke(box.entity!!.id)
                     return true
                 }
                 if (widget.kind == WidgetKind.SLIDER && box.contains(px, py)) {

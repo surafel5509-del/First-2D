@@ -535,3 +535,73 @@ fun scriptEventChecks() = suite("script events") {
     scripts.update(other.id, 0f)
     check(events.any { it.name == "scored" && it.value == "7" }) { "emit() dropped its value: $events" }
 }
+
+/** HUD text fields must really accept, edit, submit and cancel text. */
+fun textInputChecks() = suite("hud text input") {
+    val scene = io.first2d.engine.Scene("Form")
+    val field = scene.add("Name").apply {
+        widget = io.first2d.engine.Widget(io.first2d.engine.WidgetKind.INPUT).apply {
+            text = ""; event = "name"; width = 200f; height = 40f
+        }
+    }
+    val label = scene.add("Label").apply {
+        widget = io.first2d.engine.Widget(io.first2d.engine.WidgetKind.LABEL)
+    }
+    val world = io.first2d.engine.World(scene)
+    val controls = io.first2d.engine.Controls()
+    val input = io.first2d.runtime.ui.TextInput(world, controls)
+    val events = ArrayList<io.first2d.engine.GameEvent>()
+    world.events.listen { events.add(it) }
+
+    check(!input.focus(label.id)) { "Only INPUT widgets can take focus" }
+    check(input.focused == 0)
+    check(input.focus(field.id))
+    check(input.isFocused(field.id))
+    check(controls.held(io.first2d.runtime.ui.TextInput.FIELD_ACTION)) { "Typing must be visible to scripts" }
+
+    for (c in "Ada") check(input.typeChar(c)) { "Field rejected '$c'" }
+    check(input.backspace())
+    check(input.typeChar('a'))
+    check(field.widget!!.text == "Ada") { "The widget must mirror the buffer while typing: ${field.widget!!.text}" }
+    check(!input.typeChar('\n')) { "Control characters must not enter the buffer" }
+    check(!input.typeChar(Char(0x7f)))
+
+    input.submit()
+    check(field.widget!!.text == "Ada") { "Submit keeps the text" }
+    check(input.focused == 0 && input.buffer.isEmpty())
+    check(!controls.held(io.first2d.runtime.ui.TextInput.FIELD_ACTION)) { "Typing must clear on submit" }
+    check(events.any { it.name == "ui" && it.value == "submit" && it.source == field.id }) { "Submit event missing: $events" }
+
+    // Cancel restores the committed text, so an abandoned edit never leaks into the form.
+    input.focus(field.id)
+    input.typeChar('!')
+    check(field.widget!!.text == "Ada!")
+    input.cancel()
+    check(field.widget!!.text == "Ada") { "Cancel must restore the committed text: ${field.widget!!.text}" }
+    check(events.any { it.value == "cancel" })
+
+    // The buffer is bounded, so a stuck key cannot grow the widget without end.
+    input.focus(field.id)
+    repeat(io.first2d.runtime.ui.TextInput.MAX_LENGTH + 40) { input.typeChar('x') }
+    check(input.buffer.length == io.first2d.runtime.ui.TextInput.MAX_LENGTH)
+    input.submit()
+    check(field.widget!!.text.length == io.first2d.runtime.ui.TextInput.MAX_LENGTH)
+
+    // Focusing a second field commits the first one instead of losing what was typed.
+    val second = scene.add("Second").apply {
+        widget = io.first2d.engine.Widget(io.first2d.engine.WidgetKind.INPUT).apply { text = "" }
+    }
+    // Entities added after the world was built are not in its index until it is refreshed.
+    world.reindex()
+    // The field currently holds MAX_LENGTH characters; start a fresh edit and replace one.
+    input.focus(field.id)
+    check(input.buffer.length == io.first2d.runtime.ui.TextInput.MAX_LENGTH) { "Refocus must reload the committed text: ${input.buffer.length}" }
+    check(input.backspace())
+    check(input.typeChar('q'))
+    check(input.focus(second.id))
+    check(field.widget!!.text.endsWith("q")) { "Switching fields must commit the previous edit: '${field.widget!!.text}'" }
+    check(events.count { it.value == "submit" && it.source == field.id } >= 1) { "Switching fields must emit submit: $events" }
+    // submit() with no focus is a no-op rather than an error.
+    input.cancel()
+    check(!input.submit())
+}

@@ -16,6 +16,10 @@ class Player(val data: Project, start: Int, val resources: Resources,
     val session = Session(data, start, host) { report(it) }
     val view = View()
     val hud = Hud(resources)
+    /** Focused HUD text field, fed by real key input below. */
+    val typing = io.first2d.runtime.ui.TextInput(session.world, session.controls)
+
+    init { hud.focus = { id -> typing.focus(id) } }
     private val keys = HashMap<Int, String>()
     private var loaded = session.world
     var paused: Boolean
@@ -27,6 +31,20 @@ class Player(val data: Project, start: Int, val resources: Resources,
         resources.preload(loaded.scene)
     }
     override fun keyDown(keycode: Int): Boolean {
+        // A focused text field owns the keyboard until it submits or cancels.
+        if (typing.focused != 0) {
+            when (keycode) {
+                Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> { typing.submit(); return true }
+                Input.Keys.ESCAPE -> { typing.cancel(); return true }
+                Input.Keys.BACKSPACE, Input.Keys.DEL -> { typing.backspace(); return true }
+            }
+            val character = com.badlogic.gdx.Input.Keys.toString(keycode)
+            if (character.length == 1) {
+                val c = character[0]
+                if (c.isLetterOrDigit() || c in " ._-@:") { typing.typeChar(if (shift()) c.uppercaseChar() else c.lowercaseChar()); return true }
+            }
+            return true
+        }
         val action = keys[keycode] ?: return false
         if (!paused) session.controls.set(action, true)
         return true
@@ -56,6 +74,8 @@ class Player(val data: Project, start: Int, val resources: Resources,
         session.controls.set("touch", false)
         return false
     }
+    private fun shift() = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT)
+
     fun step() { paused = true; session.clock.singleStep(session) }
     /** Advances a fixed number of ticks without rendering; used by tests and the profiler. */
     fun advance(ticks: Int) { repeat(ticks) { session.clock.singleStep(session) } }
@@ -65,6 +85,8 @@ class Player(val data: Project, start: Int, val resources: Resources,
         if (loaded !== session.world) {
             loaded = session.world
             resources.preload(loaded.scene)
+            // A field belongs to one scene; a scene change must not leave focus dangling.
+            typing.cancel()
         }
         view.set(x, y, width, height).game(loaded)
         renderer.render(loaded, view, session.particles)
