@@ -15,6 +15,7 @@ fun main() {
     audioChecks()
     statsChecks()
     exportChecks(sampleRoot())
+    benchmarkChecks(sampleRoot())
     suite("engine") {
         val clock = FixedClock()
         var elapsed = 0f
