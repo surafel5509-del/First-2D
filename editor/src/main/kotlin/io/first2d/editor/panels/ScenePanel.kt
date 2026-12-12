@@ -24,6 +24,7 @@ class ScenePanel(private val app: Studio) {
         private set
     val tileEditor = TileCanvas(app)
     val sheetEditor = SheetEditor(app)
+    val debug = DebugOverlay(app)
     private fun px(i: Int) = (i * ui.scale).roundToInt()
     fun worldX(x: Int) = view.worldX(x * ui.scale)
     fun worldY(y: Int) = view.worldY((ui.h - y) * ui.scale)
@@ -63,11 +64,12 @@ class ScenePanel(private val app: Studio) {
                 selection()
                 gizmo()
                 toolbox()
+                if (state.debug) debug.draw(bounds, ::screen, view.units / ui.scale)
                 input()
             }
-        } else if (game?.paused == true) {
-            card(a.x + 10, a.y + 12, 92, 28, Ink.BACK, .95f)
-            text("PAUSED", a.x + 30, a.y + 26, 68, Ink.GOLD, 12, true)
+        } else {
+            if (state.debug) debug.draw(bounds, ::screen, view.units / ui.scale)
+            if (game != null) playbar(a)
         }
         clip(null)
     }
@@ -112,6 +114,39 @@ class ScenePanel(private val app: Studio) {
             }
         }
     }
+    /** Screen position of a world point, matching the transform used by View. */
+    private fun screen(x: Float, y: Float) = screenX(x) to screenY(y)
+
+    /**
+     * Play-mode debugger: pause, single step, frame-by-frame advance and a live readout of the
+     * simulation. Controls act on the running session, so what is stepped is the shipped game.
+     */
+    private fun playbar(a: Area) = with(ui) {
+        val game = app.player ?: return@with
+        val w = if (a.w > 470) 470 else a.w - 20
+        card(a.x + 10, a.bottom - 42, w, 32, Ink.BACK, .93f)
+        if (game.paused) {
+            text("PAUSED", a.x + 22, a.bottom - 26, 62, Ink.GOLD, 11, true)
+        } else {
+            text("PLAYING", a.x + 22, a.bottom - 26, 62, Ink.GREEN, 11, true)
+        }
+        val x = a.x + 92
+        if (button(if (game.paused) "play" else "pause", if (game.paused) "Resume" else "Pause", x, a.bottom - 39, size = 15)) later {
+            game.paused = !game.paused
+        }
+        if (button("step-forward", "Advance one tick", x + 34, a.bottom - 39, size = 15)) later {
+            game.step()
+        }
+        if (button("fast-forward", "Advance one second", x + 68, a.bottom - 39, size = 15)) later {
+            game.paused = true; game.advance(60)
+        }
+        val session = game.session
+        val ticks = session.clock.ticks
+        text("t=$ticks  entities=${session.world.scene.entities.size}  particles=${session.particles.live}",
+            x + 100, a.bottom - 26, w - 210, Ink.SOFT, 10)
+        if (w > 430) text("${session.clock.hz} Hz", a.x + w - 4, a.bottom - 26, 52, Ink.MUTED, 10, align = com.badlogic.gdx.utils.Align.right)
+    }
+
     private fun zoom(factor: Float) { state.zoom = (state.zoom * factor).coerceIn(.08f, 16f) }
     private fun grid() = with(ui) {
         var step = state.spacing.toFloat()

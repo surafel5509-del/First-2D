@@ -1,7 +1,7 @@
 package io.first2d.engine
 
 /** Rendering can run faster or slower than simulation. Never catch up a whole OS pause. */
-class FixedClock(hz: Int = 60, private val maxSteps: Int = 5) {
+class FixedClock(val hz: Int = 60, private val maxSteps: Int = 5) {
     init { require(hz in 1..240 && maxSteps in 1..60) }
     private val step = 1.0 / hz
     private var remainder = 0.0

@@ -106,6 +106,13 @@ class Session(private val source: Project, start: Int = source.start,
 
     private fun bodies(): Bodies? = physics ?: mover
 
+    /** Read-only velocity for the debugger; the same source scripts use. */
+    fun velocityX(id: Int) = (physics ?: mover)?.velocityX(id) ?: 0f
+    fun velocityY(id: Int) = (physics ?: mover)?.velocityY(id) ?: 0f
+
+    /** Body data of the live scene is authoritative for debugging. */
+    val bodiesNow: Bodies? get() = physics ?: mover
+
     private fun load(i: Int): World {
         val copy = Codec.read(Scene::class.java, Codec.encode(source.scenes[i]))
         return World(copy).also { w -> sceneMap.clear(); copy.entities.forEach { sceneMap[it.id] = it } }

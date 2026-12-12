@@ -213,5 +213,23 @@ class Browser(val app: Studio) {
             text(row.second, a.x + 108, y + 13, a.w - 128, Ink.SOFT, 12)
         }
         if (button("refresh-cw", "Reset statistics", a.end - 40, a.y + 6, size = 15)) later { stats.reset() }
+        // Debug switches live with the numbers they change, so the cause of a reading is visible.
+        val toggleY = a.y + 16 + rows.size * 34 + 6
+        if (toggleY + 24 < a.bottom) {
+            text("OVERLAYS", a.x + 16, toggleY + 8, 90, Ink.MUTED, 10, true)
+            val panel = app.scenePanel.debug
+            var x = a.x + 12
+            for ((label, get, set) in listOf(
+                Triple("Bodies", { panel.showBodies }, { v: Boolean -> panel.showBodies = v }),
+                Triple("Ids", { panel.showIds }, { v: Boolean -> panel.showIds = v }),
+                Triple("Velocity", { panel.showVelocity }, { v: Boolean -> panel.showVelocity = v }),
+                Triple("Tile grid", { panel.showTiles }, { v: Boolean -> panel.showTiles = v })
+            )) {
+                val width = 22 + label.length * 7
+                if (x + width > a.end - 12) break
+                if (push(label, if (get()) "check" else "square", x, toggleY + 18, width, 22)) later { set(!get()) }
+                x += width + 6
+            }
+        }
     }
 }
