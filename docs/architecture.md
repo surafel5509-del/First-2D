@@ -1,6 +1,7 @@
 # First2D architecture and delivery plan
 
-**Starting point (12 Dec 2026).** `40558c5` contained a ten-byte README and no code, build or assets. The development container is Linux x86-64 (two CPUs, ~4 GB RAM), initially without a JVM, SDK, device or emulator. This document is a design and work order, not a declaration of shipped features. See [verification](verification.md) for what has actually run.
+**Starting point (12 Dec 2026).** `40558c5` contained a ten-byte README and no code, build or assets. The development container is Linux x86-64 (two CPUs, ~4 GB RAM), initially without a JVM, SDK, device or emulator. This document is a design and work order, not a declaration of shipped features. See [verification](verification.md) for the executable suites and [status](status.md) for what is
+verified, partly verified and not implemented.
 
 ## Boundaries
 
