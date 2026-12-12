@@ -85,7 +85,10 @@ class GameBuilder(private val open: (String) -> InputStream) {
         PlayerResources.manifest(entries.getValue("AndroidManifest.xml"), config)
         val table = checkNotNull(entries.remove("resources.arsc"))
         PlayerResources.table(table, config.packageId)
-        val icon = entries.keys.single { it.endsWith("/game_icon.png") }
+        // AGP may rename resource paths (e.g. res/E1.png), while the compiled resource table
+        // retains the mapping from drawable/game_icon to that path. The standalone template has
+        // exactly one raster drawable: its app icon. Keep this lookup independent of AGP's names.
+        val icon = entries.keys.single { it.startsWith("res/") && it.substringAfterLast('.').lowercase() in setOf("png", "webp") }
         entries[icon] = open(config.icon?.let(project::spritePath) ?: "logo.png").use { it.readBytes() }
         ZipOutputStream(target.outputStream().buffered()).use { zip ->
             // Android 11+ requires uncompressed, 4-byte-aligned resources.arsc. First entry: 30 + 14 bytes.

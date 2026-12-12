@@ -35,7 +35,9 @@ class GameBuilderTest {
             assertFalse(manifest.contains("dev.first2d.generated"))
             assertTrue(bytes("resources.arsc").toString(Charsets.UTF_16LE).contains("dev.first2d.forestquest"))
             assertEquals(project, ProjectJson.decode(bytes("assets/game.json").decodeToString()))
-            val icon = zip.entries().asSequence().first { it.name.endsWith("game_icon.png") }
+            val icon = zip.entries().asSequence().single {
+                it.name.startsWith("res/") && it.name.substringAfterLast('.').lowercase() in setOf("png", "webp")
+            }
             assertContentEquals(assets.resolve("sprites/pilot.png").readBytes(), bytes(icon.name))
             assertNotNull(zip.getEntry("classes.dex")); assertNotNull(zip.getEntry("assets/sprites/grass.png"))
             assertNotNull(zip.getEntry("assets/sprites/pilot_frames.png"))
