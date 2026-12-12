@@ -60,6 +60,7 @@ class ScenePanel(private val app: Studio) {
             else {
                 if (state.grid) grid()
                 selection()
+                gizmo()
                 toolbox()
                 input()
             }
@@ -130,14 +131,29 @@ class ScenePanel(private val app: Studio) {
                     state.tool == tool, width = cell, height = cell, size = 19)) later { state.tool = tool }
         }
     }
+    /**
+     * Where the object is actually drawn. Keyed clips add their sampled offsets on top of the
+     * transform, so selection and picking must use the posed values, not the base transform.
+     */
+    private class Posed(val x: Float, val y: Float, val rotation: Float, val scale: Float)
+
+    private fun posed(e: Entity): Posed {
+        val t = e.transform
+        val offset = keyed(e) ?: return Posed(t.x, t.y, t.rotation, t.scaleX)
+        return Posed(t.x + offset.x, t.y + offset.y, t.rotation + offset.rotation, t.scaleX * offset.scale)
+    }
+
+
+
     private fun selection() = with(ui) {
         for (id in doc.selected) {
             val e = doc.world[id] ?: continue
             if (!e.enabled || e.widget != null) continue
             val t = e.transform
-            val x = screenX(t.x); val y = screenY(t.y)
-            val hw = max(7, ((e.sprite?.width ?: e.body?.width ?: 44f) * abs(t.scaleX) / view.units / scale / 2).roundToInt())
-            val hh = max(7, ((e.sprite?.height ?: e.body?.height ?: 44f) * abs(t.scaleY) / view.units / scale / 2).roundToInt())
+            val show = posed(e)
+            val x = screenX(show.x); val y = screenY(show.y)
+            val hw = max(7, ((e.sprite?.width ?: e.body?.width ?: 44f) * abs(show.scale) / view.units / scale / 2).roundToInt())
+            val hh = max(7, ((e.sprite?.height ?: e.body?.height ?: 44f) * abs(show.scale) / view.units / scale / 2).roundToInt())
             border(x - hw, y - hh, hw * 2, hh * 2, 0x2088ff, 2)
             for (i in -1..1 step 2) for (j in -1..1 step 2) {
                 fill(x - 4 + i * hw, y - 4 + j * hh, 8, 8, Ink.ACCENT)
@@ -164,16 +180,49 @@ class ScenePanel(private val app: Studio) {
             }
         }
     }
+    /**
+     * Records a transform key for the selected object's current clip at the viewport playhead.
+     * Keys are captured from the live transform, so the gizmo result is exactly what is keyed.
+     */
+    private fun gizmo() = with(ui) {
+        val e = doc.primary ?: return@with
+        val animator = e.animation ?: return@with
+        val clip = animator.clip ?: return@with
+        if (e.widget != null) return@with
+        val base = e.transform
+        val show = posed(e)
+        val x = screenX(show.x); val y = screenY(show.y)
+        val bx = x + 16; val by = y + 16
+        if (button("diamond", "Key transform at playhead", bx, by, size = 15)) later {
+            app.attempt { doc.edit {
+                // Keys store offsets from the base transform, which is what the renderer re-adds.
+                val offset = keyed(e)
+                io.first2d.project.Tween.key(clip, animator.elapsed.coerceAtLeast(0f),
+                    offset?.x ?: 0f, offset?.y ?: 0f, offset?.rotation ?: 0f, offset?.scale ?: 1f)
+            }; app.report("Key added at %.2fs".format(animator.elapsed)) }
+        }
+        if (clip.keys.isNotEmpty() && button("trash-2", "Clear this clip's keys", bx + 32, by, size = 14)) later {
+            app.attempt { doc.edit { clip.keys.clear() }; app.report("Cleared ${clip.keys.size} keys") }
+        }
+        val keys = clip.keys.size
+        if (keys > 0) text("$keys keys", bx + 66, by + 15, 70, Ink.GOLD, 10)
+    }
+
+    /** Offset the renderer adds for the selected object's clip at the current playhead. */
+    private fun keyed(e: Entity) = e.animation?.let { a ->
+        a.clip?.let { c -> if (c.keys.isEmpty()) null else io.first2d.project.Tween.sample(c, a.elapsed) }
+    }
+
     private fun pick(x: Int, y: Int): Entity? {
         val list = doc.world.drawOrder
         for (i in list.lastIndex downTo 0) {
             val e = list[i]
             if (e.locked || e.widget != null || e.camera != null) continue
-            val t = e.transform
-            val dx = worldX(x) - t.x; val dy = worldY(y) - t.y
-            val angle = Math.toRadians(-t.rotation.toDouble())
-            if (abs(dx * cos(angle) - dy * sin(angle)) <= (e.sprite?.width ?: e.body?.width ?: 48f) * abs(t.scaleX) / 2 &&
-                abs(dx * sin(angle) + dy * cos(angle)) <= (e.sprite?.height ?: e.body?.height ?: 48f) * abs(t.scaleY) / 2) return e
+            val show = posed(e)
+            val dx = worldX(x) - show.x; val dy = worldY(y) - show.y
+            val angle = Math.toRadians(-show.rotation.toDouble())
+            if (abs(dx * cos(angle) - dy * sin(angle)) <= (e.sprite?.width ?: e.body?.width ?: 48f) * abs(show.scale) / 2 &&
+                abs(dx * sin(angle) + dy * cos(angle)) <= (e.sprite?.height ?: e.body?.height ?: 48f) * abs(show.scale) / 2) return e
         }
         return null
     }
@@ -234,6 +283,27 @@ class ScenePanel(private val app: Studio) {
         fun snap(v: Float, size: Float = state.spacing.toFloat()) = if (state.snap) round(v / size) * size else v
         val dx = if (p.capture == "axisY") 0 else p.dx
         val dy = if (p.capture == "axisX") 0 else -p.dy
+        val owner = doc.primary
+        val animator = owner?.animation
+        val clip = animator?.clip
+        // A clip with keys owns the visible pose. Dragging then writes a key at the playhead
+        // (creating it once) instead of moving the base transform, so authoring is predictable.
+        if (owner != null && animator != null && clip != null && clip.keys.isNotEmpty()) {
+            val time = animator.elapsed.coerceAtLeast(0f)
+            val current = io.first2d.project.Tween.sample(clip, time)
+            val key = clip.keys.firstOrNull { abs(it.time - time) < .001f }
+                ?: io.first2d.project.Tween.key(clip, time, current.x, current.y, current.rotation, current.scale)
+            when (state.tool) {
+                Tool.MOVE -> {
+                    if (dx != 0) key.x = snap(current.x + dx * view.units * ui.scale)
+                    if (dy != 0) key.y = snap(current.y + dy * view.units * ui.scale)
+                }
+                Tool.ROTATE -> key.rotation = snap(current.rotation + dx + dy, 15f)
+                Tool.SCALE -> key.scale = current.scale * max(.05f, 1 + max(dx, 0) / 80f + min(dy, 0) / 80f)
+                else -> Unit
+            }
+            return
+        }
         when (state.tool) {
             Tool.MOVE -> {
                 if (dx != 0) to.x = snap(t.x + dx * view.units * ui.scale)
