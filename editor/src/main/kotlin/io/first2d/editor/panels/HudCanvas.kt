@@ -22,7 +22,6 @@ class HudCanvas(private val app: Studio) {
     private var originY = 0f
     private var box: HudBox? = null
     var active = false
-        private set
 
     fun toggle() { active = !active; drag = null }
 

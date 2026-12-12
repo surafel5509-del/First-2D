@@ -15,13 +15,14 @@ class ScenePanel(private val app: Studio) {
     private val state get() = app.layout
     private val doc get() = app.doc
     private val p get() = app.pointer
-    private val view = View()
+    val view = View()
     private val tools = listOf("hand", "mouse-pointer-2", "move", "rotate-cw", "scaling")
     private val start = HashMap<Int, Transform>()
     private var fromX = 0f
     private var fromY = 0f
     lateinit var bounds: Area
         private set
+    val tileEditor = TileCanvas(app)
     private fun px(i: Int) = (i * ui.scale).roundToInt()
     fun worldX(x: Int) = view.worldX(x * ui.scale)
     fun worldY(y: Int) = view.worldY((ui.h - y) * ui.scale)
@@ -53,6 +54,7 @@ class ScenePanel(private val app: Studio) {
         clip(bounds)
         if (!state.game) {
             if (hudCanvas.active) hudCanvas.draw(bounds, doc.scene.viewWidth, doc.scene.viewHeight)
+            else if (tileEditor.active) tileEditor.draw(bounds)
             else {
                 if (state.grid) grid()
                 selection()
@@ -79,10 +81,13 @@ class ScenePanel(private val app: Studio) {
         }
         if (button(if (state.maximize) "minimize-2" else "maximize-2", "Maximize / restore", a.end - 37, y - 15, size = 16))
             later { state.maximize = !state.maximize }
-        if (!state.game) {
-            val mode = if (hudCanvas.active) "canvas" else "panels-top-left"
-            if (button(mode, if (hudCanvas.active) "Design HUD" else "Design HUD", a.end - 189, y - 15,
-                    hudCanvas.active, size = 16)) later { hudCanvas.toggle() }
+        if (!state.game && a.w >= 560) {
+            if (button("panels-top-left", "Design HUD", a.end - 189, y - 15, hudCanvas.active, size = 16)) later {
+                hudCanvas.toggle(); if (hudCanvas.active) tileEditor.active = false
+            }
+            if (button("grid-3x3", "Paint tiles", a.end - 225, y - 15, tileEditor.active, size = 16)) later {
+                tileEditor.toggle(); if (tileEditor.active) hudCanvas.active = false
+            }
         }
         if (!state.game && a.w >= 380) {
             if (button("grid-3x3", "Grid", a.end - 153, y - 15, state.grid)) later { state.grid = !state.grid }

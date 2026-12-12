@@ -6,6 +6,7 @@ import io.first2d.runtime.Session
 import io.first2d.runtime.SessionHost
 import io.first2d.systems.Mover
 import io.first2d.systems.Space
+import io.first2d.systems.Tilemaps
 import java.io.File
 
 /** A real project document plus in-memory assets; no GL context is required. */
@@ -19,10 +20,12 @@ class MemoryHost(private val text: Map<String, String>) : SessionHost {
     override fun stopSound(id: Long) = Unit
 }
 
+fun sampleRoot(): File = generateSequence(File("").absoluteFile) { it.parentFile }
+    .map { it.resolve("samples/CloudHop") }.firstOrNull { it.resolve("project.json").isFile }
+    ?: error("Cloud Hop sample not found from ${File("").absolutePath}")
+
 fun gameChecks() {
-    val root = generateSequence(File("").absoluteFile) { it.parentFile }
-        .map { it.resolve("samples/CloudHop") }.firstOrNull { it.resolve("project.json").isFile }
-        ?: error("Cloud Hop sample not found from ${File("").absolutePath}")
+    val root = sampleRoot()
     val project = Codec.decode(root.resolve("project.json").readText())
     val lua = root.resolve("assets").walkTopDown().filter { it.isFile && it.extension == "lua" }
         .associate { it.relativeTo(root.resolve("assets")).invariantSeparatorsPath to it.readText() }
@@ -73,6 +76,35 @@ fun gameChecks() {
         io.first2d.runtime.ui.HudLayout.compute(scene, 480f, 270f, boxes)
         val small = boxes.first { it.entity?.id == 23 }
         check(small.x + small.w <= 480f) { "HUD does not rescale to a smaller view" }
+    }
+    suite("tilemap painting") {
+        val layer = TileLayer(8, 5, 32).apply { image = "Sprites/Moss Tiles.png"; auto = true; count = 6 }
+        check(layer.cells.size == 40 && layer.cells.all { it == 0 })
+        Tilemaps.paint(layer, 3, 2, 0, 1)
+        check(Tilemaps.get(layer, 3, 2) == 0) { "Painting an empty tile is a no-op" }
+        Tilemaps.set(layer, 3, 2, 1)
+        Tilemaps.set(layer, 4, 2, 1)
+        check(Tilemaps.refreshApplied(layer) == 2) { "Autotile did not convert both cells" }
+        check(Tilemaps.get(layer, 3, 2) == 6 + 2) { "West neighbour should light the east bit" }
+        check(Tilemaps.get(layer, 4, 2) == 6 + 8) { "East neighbour should light the west bit" }
+        Tilemaps.flood(layer, 0, 0, 3)
+        check(Tilemaps.get(layer, 7, 4) == 3) { "Flood fill did not reach the far corner" }
+        check(Tilemaps.get(layer, 3, 2) != 3) { "Flood fill crossed into terrain" }
+        Tilemaps.rectangle(layer, 1, 1, 2, 3, 4)
+        var painted = 0
+        for (r in 1..3) for (c in 1..2) if (Tilemaps.get(layer, c, r) == 4) painted++
+        check(painted == 6) { "Rectangle fill coverage was $painted" }
+        // Out-of-bounds edits are ignored rather than corrupting neighbours.
+        Tilemaps.set(layer, -1, 0, 9); Tilemaps.set(layer, 8, 0, 9); Tilemaps.set(layer, 0, 5, 9)
+        check(layer.cells.none { it == 9 })
+        val copy = Tilemaps.copy(layer)
+        Tilemaps.set(copy, 0, 0, 7)
+        check(Tilemaps.get(layer, 0, 0) == 3) { "Copy shares its cell array" }
+        val at = io.first2d.engine.Entity(1, "tiles").apply { transform = Transform(100f, 50f) }
+        check(Tilemaps.cell(at, layer, 116f, 66f) == 0 to 0) { "Cell mapping is off" }
+        check(Tilemaps.cell(at, layer, 99f, 66f) == null) { "Out-of-bounds point returned a cell" }
+        val bounds = Tilemaps.bounds(layer, at)
+        check(bounds.width == 8 * 32f && bounds.height == 5 * 32f && bounds.x == 100f && bounds.y == 50f)
     }
     suite("mover / tiles / raycast") {
         val scene = Scene()

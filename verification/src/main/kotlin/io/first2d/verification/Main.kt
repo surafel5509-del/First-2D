@@ -7,6 +7,7 @@ fun main() {
     renderingChecks()
     documentChecks()
     gameChecks()
+    assetChecks(sampleRoot())
     suite("engine") {
         val clock = FixedClock()
         var elapsed = 0f
