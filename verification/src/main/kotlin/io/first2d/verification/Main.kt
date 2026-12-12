@@ -11,6 +11,8 @@ fun main() {
     saveChecks()
     prefabChecks()
     timerChecks()
+    scriptApiSurfaceChecks()
+    scriptEventChecks()
     scriptSaveChecks()
     assetChecks(sampleRoot())
     animationChecks(sampleRoot())

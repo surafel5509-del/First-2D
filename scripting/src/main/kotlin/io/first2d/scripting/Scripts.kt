@@ -94,6 +94,7 @@ class Scripts(private val host: ScriptHost) {
         }
     }
 
+    /** Script signature: collision(otherId, began). Dropping `began` made every hit look like an exit. */
     fun collision(id: Int, other: Int, began: Boolean) =
         invoke(instances[id], "collision", arrayOf(LuaValue.valueOf(other), LuaValue.valueOf(began)))
 
@@ -180,6 +181,8 @@ class Scripts(private val host: ScriptHost) {
         g.set("velocityX", none { api.velocityX() })
         g.set("velocityY", none { api.velocityY() })
         g.set("ray", two { a, b -> api.ray(a.tofloat(), b.tofloat()) })
+        // Movement queries were implemented in the API but never bound; a doc example caught it.
+        g.set("grounded", none { api.grounded() })
         g.set("play", one { api.play(it.checkjstring()) })
         g.set("name", one { api.name(it.toint()) })
         g.set("destroy", one { api.destroy(it.toint()); Unit })
@@ -191,7 +194,11 @@ class Scripts(private val host: ScriptHost) {
             if (args.narg() < 3) LuaValue.valueOf(0)
             else LuaValue.valueOf(api.spawn(args.arg(1).checkjstring(), args.arg(2).tofloat(), args.arg(3).tofloat()))
         })
-        g.set("emit", one { api.event(it.checkjstring()); Unit })
+        // emit(name[, value]); the value was previously discarded, so listeners lost their payload.
+        g.set("emit", varargs { args ->
+            api.event(args.arg(1).checkjstring(), if (args.narg() >= 2) args.arg(2).tojstring() else "")
+            Unit
+        })
         // after(delay, fn) runs fn once; every(interval, fn) repeats. Both return a handle usable
         // with cancel(handle). Delays are clamped so a script cannot stall the scheduler.
         g.set("after", two { delay, fn ->

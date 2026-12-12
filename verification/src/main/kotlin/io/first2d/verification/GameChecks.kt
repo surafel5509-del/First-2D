@@ -413,3 +413,125 @@ fun timerChecks() = suite("script timers") {
     repeat(30) { scripts2.update(clock.id, 1f / 60) }
     check(counter[0] == before) { "cancel() must stop the repeat: $before -> ${counter[0]}" }
 }
+
+/**
+ * Every method on ScriptApi must be callable from Lua. This test exists because `grounded()` was
+ * implemented but never bound, and only a hand-run example found it.
+ */
+fun scriptApiSurfaceChecks() = suite("script api surface") {
+    val scene = io.first2d.engine.Scene()
+    val hero = scene.add("Hero")
+    val world = io.first2d.engine.World(scene)
+    val seen = ArrayList<String>()
+    val api = object : io.first2d.scripting.ScriptApi {
+        override fun entity() = hero
+        override fun held(action: String): Boolean { seen.add("held"); return true }
+        override fun pressed(action: String): Boolean { seen.add("pressed"); return true }
+        override fun face(direction: Int) { seen.add("face") }
+        override fun x() = 1f
+        override fun y() = 2f
+        override fun setPosition(x: Float, y: Float) { seen.add("move") }
+        override fun velocityX() = 0f
+        override fun velocityY() = 0f
+        override fun velocity(vx: Float, vy: Float) { seen.add("velocity") }
+        override fun ray(dx: Float, dy: Float): Int { seen.add("ray"); return 0 }
+        override fun grounded(): Boolean { seen.add("grounded"); return true }
+        override fun play(file: String): Boolean { seen.add("play"); return true }
+        override fun name(id: Int) = "Hero"
+        override fun destroy(id: Int) { seen.add("destroy") }
+        override fun scene(name: String) { seen.add("scene") }
+        override fun event(name: String, value: String) { seen.add("emit") }
+        override fun text(id: Int, value: String) { seen.add("text") }
+        override fun spawn(name: String, x: Float, y: Float): Int { seen.add("spawn"); return 5 }
+        override fun score(id: Int, value: Float) { seen.add("score") }
+        override fun log(message: String) {}
+        override fun save(key: String, value: Any) { seen.add("save") }
+        override fun load(key: String): Any? { seen.add("load"); return null }
+        override fun erase(key: String) { seen.add("erase") }
+    }
+    val host = object : io.first2d.scripting.ScriptHost {
+        override fun api(entity: io.first2d.engine.Entity) = api
+        override fun report(message: String) { seen.add("REPORT:$message") }
+    }
+    val scripts = io.first2d.scripting.Scripts(host)
+    scripts.attach(hero, "surface.lua", """
+        function update(dt)
+          held("right"); pressed("jump"); face(1)
+          local px, py = x(), y()
+          move(px, py); velocity(1, 2); velocityX(); velocityY()
+          ray(1, 0); grounded()
+          play("a.wav"); name(1); destroy(2); scene("Two"); emit("hello","v")
+          text(1, "hi"); score(1, 0.5); log("note")
+          save("k", 1); load("k"); erase("k")
+          local id = spawn("Bullet", 0, 0)
+          if id ~= 5 then error("spawn must return its id") end
+        end
+    """.trimIndent())
+    scripts.update(hero.id, 0.1f)
+    check(seen.none { it.startsWith("REPORT:") }) { "Every documented function must exist: $seen" }
+    for (name in listOf("held", "pressed", "face", "move", "velocity", "ray", "grounded", "play",
+        "destroy", "scene", "emit", "text", "spawn", "score", "save", "load", "erase")) {
+        check(name in seen) { "Lua never reached api.$name()" }
+    }
+}
+
+/** Event plumbing must keep its payload and the collision callback both of its arguments. */
+fun scriptEventChecks() = suite("script events") {
+    val scene = io.first2d.engine.Scene()
+    val hero = scene.add("Hero")
+    val world = io.first2d.engine.World(scene)
+    val events = ArrayList<io.first2d.engine.GameEvent>()
+    val trace = ArrayList<String>()
+    val api = object : io.first2d.scripting.ScriptApi {
+        override fun entity() = hero
+        override fun held(action: String) = false
+        override fun pressed(action: String) = false
+        override fun face(direction: Int) = Unit
+        override fun x() = 0f
+        override fun y() = 0f
+        override fun setPosition(x: Float, y: Float) = Unit
+        override fun velocityX() = 0f
+        override fun velocityY() = 0f
+        override fun velocity(vx: Float, vy: Float) = Unit
+        override fun ray(dx: Float, dy: Float) = 0
+        override fun grounded() = false
+        override fun play(file: String) = false
+        override fun name(id: Int) = world[id]?.name.orEmpty()
+        override fun destroy(id: Int) = Unit
+        override fun scene(name: String) = Unit
+        override fun event(name: String, value: String) { events.add(io.first2d.engine.GameEvent(name, hero.id, 0, value)) }
+        override fun text(id: Int, value: String) = Unit
+        override fun spawn(name: String, x: Float, y: Float) = 0
+        override fun score(id: Int, value: Float) = Unit
+        override fun log(message: String) { trace.add(message) }
+        override fun save(key: String, value: Any) = Unit
+        override fun load(key: String): Any? = null
+        override fun erase(key: String) = Unit
+    }
+    val host = object : io.first2d.scripting.ScriptHost {
+        override fun api(entity: io.first2d.engine.Entity) = api
+        override fun report(message: String) { trace.add("REPORT:$message") }
+    }
+    val scripts = io.first2d.scripting.Scripts(host)
+    val other = scene.add("Coin")
+    scripts.attach(hero, "e.lua", """
+        function update(dt) end
+        function collision(otherId, began)
+          log("hit:" .. tostring(otherId) .. ":" .. tostring(began))
+        end
+        function event(name, value)
+          log("event:" .. name .. ":" .. tostring(value))
+        end
+    """.trimIndent())
+    scripts.collision(hero.id, other.id, true)
+    scripts.collision(hero.id, other.id, false)
+    scripts.event(hero.id, "wave2")
+    check(trace.count { it.startsWith("REPORT:") } == 0) { "Callback failed: $trace" }
+    check(trace.contains("hit:${other.id}:true")) { "collision() lost its 'began' argument: $trace" }
+    check(trace.contains("hit:${other.id}:false")) { "collision() must report exits as false: $trace" }
+    check(trace.contains("event:wave2:nil")) { "event() must receive the message: $trace" }
+    // emit() forwards its value to listeners.
+    scripts.attach(other, "emit.lua", """function update(dt) emit("scored", "7") end""")
+    scripts.update(other.id, 0f)
+    check(events.any { it.name == "scored" && it.value == "7" }) { "emit() dropped its value: $events" }
+}
