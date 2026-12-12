@@ -10,5 +10,4 @@ dependencies {
     api(project(":physics"))
     api(project(":scripting"))
     api(libs.ktx)
-    implementation(libs.lights)
 }

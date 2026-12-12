@@ -8,13 +8,11 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    // No JitPack repository: First2D implements its own 2D lighting (systems/Lighting.kt and
+    // runtime/graphics/Lights.kt), so the box2dlights snapshot pin is gone.
     repositories {
         google()
         mavenCentral()
-        exclusiveContent {
-            forRepository { maven("https://jitpack.io") }
-            filter { includeModule("com.github.libgdx", "box2dlights") }
-        }
     }
 }
 
