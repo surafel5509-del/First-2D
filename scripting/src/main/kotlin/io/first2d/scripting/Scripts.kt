@@ -1,0 +1,173 @@
+package io.first2d.scripting
+
+import io.first2d.engine.Entity
+import org.luaj.vm2.*
+import org.luaj.vm2.compiler.LuaC
+import org.luaj.vm2.lib.*
+import org.luaj.vm2.lib.MathLib
+
+/**
+ * Sandboxed Lua behaviours. Every entity instance gets private globals, so script locals are
+ * per object. Scripts see only [ScriptApi] calls: no Java bridge, no file, OS or package
+ * access, and an instruction budget per entry point. A failure disables that instance.
+ */
+class Scripts(private val host: ScriptHost) {
+    private class Timer(var remaining: Float, val fn: LuaValue)
+
+    private inner class Instance(val entity: Int, val path: String, val api: ScriptApi) {
+        val globals = Globals().also { install(it, api) }
+        val timers = ArrayList<Timer>()
+        var body: LuaValue = LuaValue.NIL
+        var thread: LuaThread? = null
+        var sethook: LuaValue = LuaValue.NIL
+        var dead = false
+        /** Globals of the running thread: the budget hook aborts the resume, never the chunk. */
+        var root: Globals = globals
+    }
+
+    private val instances = HashMap<Int, Instance>()
+    val errors get() = instances.values.count { it.dead }
+
+    fun attach(entity: Entity, path: String, source: String) {
+        detach(entity.id)
+        if (path.isEmpty()) return
+        val instance = Instance(entity.id, path, host.api(entity))
+        instances[entity.id] = instance
+        try {
+            instance.globals.load(DebugLib())
+            instance.sethook = instance.globals.get("debug").get("sethook")
+            instance.globals.set("debug", LuaValue.NIL)
+            instance.body = instance.globals.load(source, path, instance.globals)
+            if (!instance.body.isfunction()) host.report("Script $path did not compile")
+            instance.thread = LuaThread(instance.globals, instance.body)
+            instance.globals.running = instance.thread
+            try { instance.thread!!.resume(LuaValue.NIL) } catch (ex: Throwable) { fail(instance, ex) }
+            if (!instance.globals.get("update").isfunction()) host.report("Script $path has no update(dt)")
+            invoke(instance, "start", arrayOf())
+            if (!instance.globals.get("update").isfunction()) host.report("Script $path has no update(dt)")
+        } catch (ex: Throwable) {
+            instance.dead = true
+            host.report("Script $path: ${reason(ex)}")
+        }
+    }
+
+    fun detach(id: Int) { instances[id]?.dead = true; instances.remove(id) }
+    fun clear() { instances.clear() }
+
+    fun update(id: Int, dt: Float) {
+        val instance = instances[id] ?: return
+        if (instance.dead) return
+        // The budget hook belongs to the thread; entering a new call after it fired loses it.
+        instance.sethook.invoke(LuaValue.varargsOf(arrayOf(instance.thread!!, LuaValue.NIL,
+            LuaValue.EMPTYSTRING, LuaValue.valueOf(0))))
+        invoke(instance, "update", arrayOf(LuaValue.valueOf(dt.toDouble())))
+        if (instance.timers.isEmpty()) return
+        val due = ArrayList<Timer>(2)
+        for (timer in instance.timers) {
+            timer.remaining -= dt
+            if (timer.remaining <= 0f) due.add(timer)
+        }
+        for (timer in due) {
+            instance.timers.remove(timer)
+            try { guard(instance); timer.fn.call() } catch (ex: Throwable) { fail(instance, ex) }
+        }
+    }
+
+    fun collision(id: Int, other: Int, began: Boolean) =
+        invoke(instances[id], "collision", arrayOf(LuaValue.valueOf(other), LuaValue.valueOf(began)))
+
+    fun event(id: Int, message: String) =
+        invoke(instances[id], "event", arrayOf(LuaValue.valueOf(message)))
+
+    private fun invoke(instance: Instance?, function: String, args: Array<LuaValue>) {
+        if (instance == null || instance.dead) return
+        val fn = instance.globals.get(function)
+        if (!fn.isfunction()) return
+        try {
+            guard(instance)
+            fn.invoke(LuaValue.varargsOf(args))
+        } catch (ex: Throwable) { fail(instance, ex) }
+    }
+
+    private val hook = object : ZeroArgFunction() {
+        override fun call(): LuaValue = throw Limit()
+    }
+
+    private fun guard(instance: Instance) {
+        instance.sethook.invoke(LuaValue.varargsOf(arrayOf(instance.thread!!, hook,
+            LuaValue.EMPTYSTRING, LuaValue.valueOf(BUDGET))))
+    }
+
+    private class Limit : Error("Script exceeded $BUDGET instructions in one call")
+
+    private fun fail(instance: Instance, ex: Throwable) {
+        if (instance.dead) return
+        instance.dead = true
+        instance.timers.clear()
+        host.report("Script ${instance.path} on entity ${instance.entity} stopped: ${reason(ex)}")
+    }
+
+    private fun reason(ex: Throwable): String {
+        var cause: Throwable = ex
+        while (cause.cause != null && cause.cause !== cause) cause = cause.cause!!
+        return (cause.message ?: cause.javaClass.simpleName).take(300)
+    }
+
+    private fun install(g: Globals, api: ScriptApi) {
+        g.load(BaseLib())
+        g.load(PackageLib())
+        g.load(StringLib())
+        g.load(MathLib())
+        LuaC.install(g)
+        g.set("log", one { api.log(it.tojstring()); Unit })
+        g.set("held", one { api.held(it.checkjstring()) })
+        g.set("pressed", one { api.pressed(it.checkjstring()) })
+        g.set("face", one { api.face(it.toint()); Unit })
+        g.set("x", none { api.x() })
+        g.set("y", none { api.y() })
+        g.set("move", two { a, b -> api.setPosition(a.tofloat(), b.tofloat()); Unit })
+        g.set("velocity", two { a, b -> api.velocity(a.tofloat(), b.tofloat()); Unit })
+        g.set("velocityX", none { api.velocityX() })
+        g.set("velocityY", none { api.velocityY() })
+        g.set("ray", two { a, b -> api.ray(a.tofloat(), b.tofloat()) })
+        g.set("play", one { api.play(it.checkjstring()) })
+        g.set("name", one { api.name(it.toint()) })
+        g.set("destroy", one { api.destroy(it.toint()); Unit })
+        g.set("scene", one { api.scene(it.checkjstring()); Unit })
+        g.set("text", two { a, b -> api.text(a.toint(), b.tojstring()); Unit })
+        g.set("score", two { a, b -> api.score(a.toint(), b.tofloat()); Unit })
+        g.set("spawn", one { api.spawn(it.toint()); Unit })
+        g.set("emit", one { api.event(it.checkjstring()); Unit })
+        g.set("after", one { delay -> LuaValue.valueOf(0.0) })
+        g.set("random", two { a, b ->
+            val low = a.tofloat()
+            low + (b.tofloat() - low) * java.util.concurrent.ThreadLocalRandom.current().nextFloat()
+        })
+    }
+
+    private fun none(body: () -> Any) = object : ZeroArgFunction() {
+        override fun call(): LuaValue = conv(body())
+    }
+    private fun one(body: (LuaValue) -> Any) = object : OneArgFunction() {
+        override fun call(a: LuaValue): LuaValue = conv(body(a))
+    }
+    private fun two(body: (LuaValue, LuaValue) -> Any) = object : TwoArgFunction() {
+        override fun call(a: LuaValue, b: LuaValue): LuaValue = conv(body(a, b))
+    }
+    private fun conv(value: Any): LuaValue = when (value) {
+        is LuaValue -> value
+        is Boolean -> LuaValue.valueOf(value)
+        is Int -> LuaValue.valueOf(value)
+        is Float -> LuaValue.valueOf(value.toDouble())
+        is Double -> LuaValue.valueOf(value)
+        is String -> LuaValue.valueOf(value)
+        else -> LuaValue.NIL
+    }
+
+    companion object { const val BUDGET = 200_000 }
+}
+
+interface ScriptHost {
+    fun api(entity: Entity): ScriptApi
+    fun report(message: String)
+}

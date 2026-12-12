@@ -1,0 +1,243 @@
+package io.first2d.editor.panels
+
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.Input
+import io.first2d.editor.*
+import io.first2d.editor.model.Tool
+import io.first2d.editor.ui.*
+import io.first2d.engine.*
+import io.first2d.runtime.graphics.View
+import kotlin.math.*
+
+class ScenePanel(private val app: Studio) {
+    val hudCanvas = HudCanvas(app)
+    private val ui get() = app.ui
+    private val state get() = app.layout
+    private val doc get() = app.doc
+    private val p get() = app.pointer
+    private val view = View()
+    private val tools = listOf("hand", "mouse-pointer-2", "move", "rotate-cw", "scaling")
+    private val start = HashMap<Int, Transform>()
+    private var fromX = 0f
+    private var fromY = 0f
+    lateinit var bounds: Area
+        private set
+    private fun px(i: Int) = (i * ui.scale).roundToInt()
+    fun worldX(x: Int) = view.worldX(x * ui.scale)
+    fun worldY(y: Int) = view.worldY((ui.h - y) * ui.scale)
+    private fun screenX(x: Float) = (view.screenX(x) / ui.scale).roundToInt()
+    private fun screenY(y: Float) = ui.h - (view.screenY(y) / ui.scale).roundToInt()
+
+    fun draw(area: Area) = with(ui) {
+        val bar = if (touch) 44 else 38
+        header(area, bar)
+        bounds = Area(area.x, area.y + bar, area.w, area.h - bar)
+        val a = bounds
+        fill(a.x, a.y, a.w, a.h, Ink.BASE)
+        val x = px(a.x); val y = px(h - a.bottom)
+        val width = px(a.w); val height = px(a.h)
+        endBatch()
+        val game = app.player
+        if (game != null) {
+            game.frame(app.renderer, Gdx.graphics.deltaTime, x, y, width, height)
+        } else {
+            view.set(x, y, width, height)
+            if (state.game) view.game(doc.world) else {
+                view.centerX = state.x; view.centerY = state.y
+                val fit = max(1060f / width, 602f / height)
+                view.units = fit / state.zoom
+            }
+            app.renderer.render(doc.world, view)
+        }
+        beginBatch()
+        clip(bounds)
+        if (!state.game) {
+            if (hudCanvas.active) hudCanvas.draw(bounds, doc.scene.viewWidth, doc.scene.viewHeight)
+            else {
+                if (state.grid) grid()
+                selection()
+                toolbox()
+                input()
+            }
+        } else if (game?.paused == true) {
+            card(a.x + 10, a.y + 12, 92, 28, Ink.BACK, .95f)
+            text("PAUSED", a.x + 30, a.y + 26, 68, Ink.GOLD, 12, true)
+        }
+        clip(null)
+    }
+    private fun header(a: Area, bar: Int) = with(ui) {
+        val y = a.y + bar / 2
+        fill(a.x, a.y, a.w, bar, Ink.PANEL)
+        for (i in 0..1) {
+            val x = a.x + i * 100
+            val selected = state.game == (i == 1)
+            val color = if (selected) Ink.TEXT else Ink.MUTED
+            if (selected) { fill(x, a.y, 100, bar, Ink.CARD); fill(x, a.y + bar - 2, 100, 2, Ink.BLUE) }
+            icon(if (i == 0) "box" else "gamepad-2", x + 24, y, 17, if (selected) Ink.BLUE else color)
+            text(if (i == 0) "Scene" else "Game", x + 41, y, 58, color, 13, true)
+            if (hit(x, a.y, 100, bar)) later { if (i == 0) app.stop() else state.game = true }
+        }
+        if (button(if (state.maximize) "minimize-2" else "maximize-2", "Maximize / restore", a.end - 37, y - 15, size = 16))
+            later { state.maximize = !state.maximize }
+        if (!state.game) {
+            val mode = if (hudCanvas.active) "canvas" else "panels-top-left"
+            if (button(mode, if (hudCanvas.active) "Design HUD" else "Design HUD", a.end - 189, y - 15,
+                    hudCanvas.active, size = 16)) later { hudCanvas.toggle() }
+        }
+        if (!state.game && a.w >= 380) {
+            if (button("grid-3x3", "Grid", a.end - 153, y - 15, state.grid)) later { state.grid = !state.grid }
+            if (button("magnet", "Snap", a.end - 117, y - 15, state.snap)) later { state.snap = !state.snap }
+            if (button("focus", "Frame selection   F", a.end - 81, y - 15)) later { app.focus() }
+            if (a.w >= 491) {
+                val x = a.end - 253
+                if (button("minus", "Zoom out", x, y - 15, width = 23, size = 14)) later { zoom(.8f) }
+                if (button("plus", "Zoom in", x + 68, y - 15, width = 23, size = 14)) later { zoom(1.25f) }
+                text("${(state.zoom * 100).roundToInt()}%", x + 23, y, 45, Ink.SOFT, 12, align = com.badlogic.gdx.utils.Align.center)
+                if (hover(x + 22, y - 12, 45, 24)) hint("Reset scene view")
+                if (hit(x + 22, y - 12, 45, 24)) later { state.home() }
+            }
+        }
+    }
+    private fun zoom(factor: Float) { state.zoom = (state.zoom * factor).coerceIn(.08f, 16f) }
+    private fun grid() = with(ui) {
+        var step = state.spacing.toFloat()
+        while (step / view.units / scale < 12) step *= 2
+        val a = bounds
+        for (i in ceil(view.left / step).toInt()..floor(view.right / step).toInt())
+            fill(screenX(i * step), a.y, 1, a.h, Ink.BASE, if (i % 4 == 0) .16f else .08f)
+        for (i in ceil(view.bottom / step).toInt()..floor(view.top / step).toInt())
+            fill(a.x, screenY(i * step), a.w, 1, Ink.BASE, if (i % 4 == 0) .16f else .08f)
+    }
+    private val cell get() = if (ui.touch) 42 else 34
+    private fun toolbox() = with(ui) {
+        val x = bounds.x + 13; val y = bounds.y + 14
+        card(x - 1, y + 2, cell + 10, cell * 5 + 10, Ink.BASE, .28f)
+        card(x, y, cell + 8, cell * 5 + 8, Ink.BACK, .96f)
+        for (tool in Tool.entries) {
+            if (button(tools[tool.ordinal], tool.name, x + 4, y + 4 + tool.ordinal * cell,
+                    state.tool == tool, width = cell, height = cell, size = 19)) later { state.tool = tool }
+        }
+    }
+    private fun selection() = with(ui) {
+        for (id in doc.selected) {
+            val e = doc.world[id] ?: continue
+            if (!e.enabled || e.widget != null) continue
+            val t = e.transform
+            val x = screenX(t.x); val y = screenY(t.y)
+            val hw = max(7, ((e.sprite?.width ?: e.body?.width ?: 44f) * abs(t.scaleX) / view.units / scale / 2).roundToInt())
+            val hh = max(7, ((e.sprite?.height ?: e.body?.height ?: 44f) * abs(t.scaleY) / view.units / scale / 2).roundToInt())
+            border(x - hw, y - hh, hw * 2, hh * 2, 0x2088ff, 2)
+            for (i in -1..1 step 2) for (j in -1..1 step 2) {
+                fill(x - 4 + i * hw, y - 4 + j * hh, 8, 8, Ink.ACCENT)
+                fill(x - 2 + i * hw, y - 2 + j * hh, 4, 4, Ink.WHITE)
+            }
+            if (e !== doc.primary || e.locked) continue
+            when (state.tool) {
+                Tool.MOVE, Tool.SCALE -> {
+                    val move = state.tool == Tool.MOVE
+                    fill(x, y - 1, 68, 3, 0xff4748)
+                    fill(x - 1, y - 68, 3, 68, 0x26e58c)
+                    if (move) {
+                        for (i in 0..10) {
+                            fill(x + 65 + i, y - 5 + i / 2, 1, 11 - i / 2 * 2, 0xff4748)
+                            fill(x - 5 + i / 2, y - 65 - i, 11 - i / 2 * 2, 1, 0x26e58c)
+                        }
+                    } else {
+                        fill(x + 62, y - 5, 10, 10, Ink.RED); fill(x - 5, y - 72, 10, 10, Ink.GREEN)
+                    }
+                    fill(x - 4, y - 4, 9, 9, Ink.WHITE); fill(x - 2, y - 2, 5, 5, Ink.ACCENT)
+                }
+                Tool.ROTATE -> icon("rotate-cw", x, y, 84, Ink.GOLD)
+                else -> Unit
+            }
+        }
+    }
+    private fun pick(x: Int, y: Int): Entity? {
+        val list = doc.world.drawOrder
+        for (i in list.lastIndex downTo 0) {
+            val e = list[i]
+            if (e.locked || e.widget != null || e.camera != null) continue
+            val t = e.transform
+            val dx = worldX(x) - t.x; val dy = worldY(y) - t.y
+            val angle = Math.toRadians(-t.rotation.toDouble())
+            if (abs(dx * cos(angle) - dy * sin(angle)) <= (e.sprite?.width ?: e.body?.width ?: 48f) * abs(t.scaleX) / 2 &&
+                abs(dx * sin(angle) + dy * cos(angle)) <= (e.sprite?.height ?: e.body?.height ?: 48f) * abs(t.scaleY) / 2) return e
+        }
+        return null
+    }
+    private fun input() {
+        val inside = ui.hover(bounds) && !(p.x < bounds.x + cell + 24 && p.y < bounds.y + cell * 5 + 25)
+        if (inside && p.wheel != 0f) {
+            val x = worldX(p.x); val y = worldY(p.y); val prev = state.zoom
+            zoom(1.12f.pow(-p.wheel))
+            state.x += (x - state.x) * (1 - prev / state.zoom)
+            state.y += (y - state.y) * (1 - prev / state.zoom)
+        }
+        if (inside && p.context) {
+            if (doc.editing) doc.cancel()
+            p.capture = ""
+            pick(p.x, p.y)?.let { doc.select(it.id) }
+            ui.later { app.objectMenu() }
+            return
+        }
+        if (inside && p.pressed && p.button != Input.Buttons.RIGHT) {
+            val t = doc.primary?.transform
+            val dx = if (t != null) p.x - screenX(t.x) else 1000
+            val dy = if (t != null) p.y - screenY(t.y) else 1000
+            val axisX = dx in 14..82 && abs(dy) < 14
+            val axisY = dy in -82..-14 && abs(dx) < 14
+            val picked = if ((axisX || axisY) && state.tool in HANDLE_TOOLS ||
+                state.tool == Tool.ROTATE && abs(dx) < 48 && abs(dy) < 48) doc.primary else pick(p.x, p.y)
+            if (state.tool == Tool.PAN || p.button == Input.Buttons.MIDDLE || picked == null) {
+                p.capture = "pan"; fromX = state.x; fromY = state.y
+            } else {
+                val toggle = state.multiple || Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)
+                if (toggle || picked.id !in doc.selected) doc.select(picked.id, toggle)
+                if (!toggle && state.tool != Tool.SELECT && !picked.locked) {
+                    p.capture = if (axisX) "axisX" else if (axisY) "axisY" else "free"
+                    start.clear()
+                    for (id in doc.selected) {
+                        val e = doc.world[id] ?: continue
+                        if (!e.locked) with(e.transform) {
+                            start[id] = Transform(x, y).also { it.rotation = rotation; it.scaleX = scaleX; it.scaleY = scaleY }
+                        }
+                    }
+                }
+            }
+        }
+        if (p.capture == "pan") {
+            if (p.moved) {
+                state.x = fromX - p.dx * view.units * ui.scale; state.y = fromY + p.dy * view.units * ui.scale
+            } else if (p.click && state.tool != Tool.PAN) doc.select(0)
+        }
+        if (p.capture in DRAGS) {
+            if (p.moved) {
+                if (!doc.editing) doc.begin()
+                for ((id, t) in start) transform(doc.world[id]?.transform ?: continue, t)
+            }
+            if (p.released && doc.editing) app.attempt { doc.finish() }
+        }
+    }
+    private fun transform(to: Transform, t: Transform) {
+        fun snap(v: Float, size: Float = state.spacing.toFloat()) = if (state.snap) round(v / size) * size else v
+        val dx = if (p.capture == "axisY") 0 else p.dx
+        val dy = if (p.capture == "axisX") 0 else -p.dy
+        when (state.tool) {
+            Tool.MOVE -> {
+                if (dx != 0) to.x = snap(t.x + dx * view.units * ui.scale)
+                if (dy != 0) to.y = snap(t.y + dy * view.units * ui.scale)
+            }
+            Tool.ROTATE -> to.rotation = snap(t.rotation + dx + dy, 15f)
+            Tool.SCALE -> {
+                val free = p.capture == "free"
+                to.scaleX = t.scaleX * max(.05f, 1 + (if (free) dx + dy else dx) / 80f)
+                to.scaleY = t.scaleY * max(.05f, 1 + (if (free) dx + dy else dy) / 80f)
+            }
+            else -> Unit
+        }
+    }
+    companion object {
+        private val HANDLE_TOOLS = setOf(Tool.MOVE, Tool.SCALE)
+        private val DRAGS = setOf("axisX", "axisY", "free")
+    }
+}

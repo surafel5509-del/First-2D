@@ -1,0 +1,99 @@
+package io.first2d.editor.ui
+
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.graphics.GL20
+import com.badlogic.gdx.graphics.Texture
+import com.badlogic.gdx.graphics.g2d.*
+import com.badlogic.gdx.math.Matrix4
+import com.badlogic.gdx.utils.Align
+import com.badlogic.gdx.utils.Disposable
+import kotlin.math.*
+
+/** Small top-left, logical-pixel drawing API. All icons share one atlas. */
+open class Canvas : Disposable {
+    protected val batch = SpriteBatch(1024)
+    private val projection = Matrix4()
+    private fun texture(path: String) = Texture(Gdx.files.classpath(path)).apply {
+        setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+    }
+    private val pixel = texture("first2d/pixel.png")
+    private val round = texture("studio/round.png")
+    private val box = NinePatch(round, 15, 15, 15, 15).apply { scale(.34f, .34f) }
+    private val atlas = texture("studio/icons.png")
+    private val brand = texture("studio/brand.png")
+    private val icons = HashMap<String, TextureRegion>()
+    private val fonts = listOf("ui", "bold").map {
+        BitmapFont(Gdx.files.classpath("first2d/$it.fnt"), false).apply {
+            setUseIntegerPositions(false)
+            region.texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+        }
+    }
+    var w = 0
+    var h = 0
+    var scale = 1f
+    var clip: Area? = null
+        private set
+
+    init {
+        Gdx.files.classpath("studio/icons.txt").readString("UTF-8").lines().forEachIndexed { i, key ->
+            icons[key] = TextureRegion(atlas, i % 16 * 44 + 2, i / 16 * 44 + 2, 40, 40)
+        }
+        icons["brand"] = TextureRegion(brand)
+    }
+
+    fun size(width: Int, height: Int, factor: Float) {
+        scale = factor
+        w = (width / factor).roundToInt(); h = (height / factor).roundToInt()
+        projection.setToOrtho2D(0f, 0f, w.toFloat(), h.toFloat())
+    }
+    fun beginBatch() { batch.projectionMatrix = projection; batch.begin() }
+    fun endBatch() { if (batch.isDrawing) batch.end() }
+    fun clip(area: Area?) {
+        batch.flush(); clip = area
+        if (area == null) Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST)
+        else {
+            Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST)
+            Gdx.gl.glScissor((area.x * scale).roundToInt(), ((h - area.bottom) * scale).roundToInt(),
+                (area.w * scale).roundToInt().coerceAtLeast(0), (area.h * scale).roundToInt().coerceAtLeast(0))
+        }
+    }
+    private fun tint(color: Int, alpha: Float) = batch.setColor(
+        (color shr 16 and 255) / 255f, (color shr 8 and 255) / 255f, (color and 255) / 255f, alpha
+    )
+    fun fill(x: Int, y: Int, width: Int, height: Int, color: Int, alpha: Float = 1f, radius: Boolean = false) {
+        if (width <= 0 || height <= 0) return
+        tint(color, alpha)
+        val by = (h - y - height).toFloat()
+        if (radius && width > 10 && height > 10) box.draw(batch, x.toFloat(), by, width.toFloat(), height.toFloat())
+        else batch.draw(pixel, x.toFloat(), by, width.toFloat(), height.toFloat())
+    }
+    fun card(x: Int, y: Int, width: Int, height: Int, color: Int = Ink.CARD, alpha: Float = 1f) =
+        fill(x, y, width, height, color, alpha, true)
+    fun border(x: Int, y: Int, width: Int, height: Int, color: Int, line: Int = 1) {
+        fill(x, y, width, line, color); fill(x, y + height - line, width, line, color)
+        fill(x, y, line, height, color); fill(x + width - line, y, line, height, color)
+    }
+    fun text(value: String, x: Int, centerY: Int, width: Int, color: Int = Ink.TEXT,
+             size: Int = 13, bold: Boolean = false, align: Int = Align.left) {
+        if (width < 3 || value.isEmpty()) return
+        val font = fonts[if (bold) 1 else 0]
+        font.data.setScale(size / 32f)
+        font.setColor((color shr 16 and 255) / 255f, (color shr 8 and 255) / 255f, (color and 255) / 255f, 1f)
+        val y = h - centerY + font.capHeight * .5f
+        font.draw(batch, value, x.toFloat(), y, 0, value.length, width.toFloat(), align, false, "...")
+    }
+    fun icon(name: String, cx: Int, cy: Int, size: Int = 17, color: Int = Ink.SOFT) {
+        tint(color, 1f)
+        val icon = icons.getValue(name)
+        batch.draw(icon, (cx - size / 2).toFloat(), (h - cy - size / 2).toFloat(), size.toFloat(), size.toFloat())
+    }
+    fun picture(region: TextureRegion, x: Int, y: Int, width: Int, height: Int) {
+        val k = min(width.toFloat() / region.regionWidth, height.toFloat() / region.regionHeight)
+        val dw = region.regionWidth * k; val dh = region.regionHeight * k
+        tint(Ink.WHITE, 1f)
+        batch.draw(region, x + (width - dw) / 2f, h - y - (height + dh) / 2f, dw, dh)
+    }
+    override fun dispose() {
+        batch.dispose(); atlas.dispose(); round.dispose(); pixel.dispose(); brand.dispose(); fonts.forEach { it.dispose() }
+    }
+}

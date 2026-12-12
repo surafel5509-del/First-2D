@@ -1,0 +1,721 @@
+{
+  "title": "Cloud Hop",
+  "format": 1,
+  "android": {
+    "appName": "Cloud Hop",
+    "packageId": "io.first2d.cloudhop"
+  },
+  "scenes": [
+    {
+      "name": "Sky Meadow",
+      "entities": [
+        {
+          "id": 1,
+          "name": "Main Camera",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layer": 0
+          },
+          "camera": {}
+        },
+        {
+          "id": 2,
+          "name": "Player",
+          "transform": {
+            "x": -204,
+            "y": -51,
+            "layer": 4
+          },
+          "sprite": {
+            "image": "Sprites/Player.png",
+            "width": 76,
+            "height": 86
+          },
+          "body": {
+            "motion": "DYNAMIC",
+            "width": 46,
+            "height": 80,
+            "friction": 0,
+            "lockRotation": true
+          },
+          "animation": {
+            "clips": [
+              {
+                "name": "Idle",
+                "fps": 6,
+                "frames": [
+                  {
+                    "name": "idle_0",
+                    "x": 0,
+                    "y": 0,
+                    "w": 60,
+                    "h": 68
+                  },
+                  {
+                    "name": "idle_1",
+                    "x": 60,
+                    "y": 0,
+                    "w": 60,
+                    "h": 68
+                  },
+                  {
+                    "name": "idle_2",
+                    "x": 120,
+                    "y": 0,
+                    "w": 60,
+                    "h": 68
+                  },
+                  {
+                    "name": "idle_3",
+                    "x": 180,
+                    "y": 0,
+                    "w": 60,
+                    "h": 68
+                  }
+                ]
+              }
+            ]
+          },
+          "script": "Scripts/Player.lua"
+        },
+        {
+          "id": 3,
+          "name": "Blue Peaks",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layer": -10
+          },
+          "locked": true,
+          "sprite": {
+            "image": "Sprites/Blue Peaks.png",
+            "width": 1304,
+            "height": 734,
+            "parallax": 0.15
+          },
+          "group": "Environment"
+        },
+        {
+          "id": 4,
+          "name": "Oak Tree",
+          "transform": {
+            "x": -401,
+            "y": 3,
+            "layer": -3
+          },
+          "sprite": {
+            "image": "Sprites/Oak Tree.png",
+            "width": 260,
+            "height": 201
+          },
+          "group": "Environment"
+        },
+        {
+          "id": 5,
+          "name": "Oak Tree",
+          "transform": {
+            "x": 481,
+            "y": 109,
+            "layer": -3
+          },
+          "sprite": {
+            "image": "Sprites/Oak Tree.png",
+            "width": 164,
+            "height": 127
+          },
+          "group": "Environment"
+        },
+        {
+          "id": 6,
+          "name": "Platform 1",
+          "transform": {
+            "x": -331,
+            "y": -142,
+            "layer": 0
+          },
+          "sprite": {
+            "image": "Sprites/Platform.png",
+            "width": 418,
+            "height": 136
+          },
+          "body": {
+            "width": 410,
+            "height": 101
+          },
+          "group": "Platforms"
+        },
+        {
+          "id": 7,
+          "name": "Platform 2",
+          "transform": {
+            "x": 31,
+            "y": -43,
+            "layer": 0
+          },
+          "sprite": {
+            "image": "Sprites/Platform.png",
+            "width": 194,
+            "height": 78
+          },
+          "body": {
+            "width": 186,
+            "height": 58
+          },
+          "group": "Platforms"
+        },
+        {
+          "id": 8,
+          "name": "Platform 3",
+          "transform": {
+            "x": 365,
+            "y": 19,
+            "layer": 0
+          },
+          "sprite": {
+            "image": "Sprites/Platform.png",
+            "width": 270,
+            "height": 106
+          },
+          "body": {
+            "width": 262,
+            "height": 78
+          },
+          "group": "Platforms"
+        },
+        {
+          "id": 9,
+          "name": "Platform 4",
+          "transform": {
+            "x": 241,
+            "y": -224,
+            "layer": 0
+          },
+          "sprite": {
+            "image": "Sprites/Platform.png",
+            "width": 213,
+            "height": 83
+          },
+          "body": {
+            "width": 205,
+            "height": 61
+          },
+          "group": "Platforms"
+        },
+        {
+          "id": 10,
+          "name": "Gold Coin",
+          "transform": {
+            "x": -70,
+            "y": 54,
+            "layer": 2
+          },
+          "sprite": {
+            "image": "Sprites/Gold Coin.png",
+            "width": 38,
+            "height": 38
+          },
+          "animation": {
+            "clips": [
+              {
+                "name": "Idle",
+                "fps": 9,
+                "frames": [
+                  {
+                    "name": "idle_0",
+                    "x": 0,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_1",
+                    "x": 18,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_2",
+                    "x": 36,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_3",
+                    "x": 54,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_4",
+                    "x": 72,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_5",
+                    "x": 90,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  }
+                ]
+              }
+            ]
+          },
+          "body": {
+            "collider": "CIRCLE",
+            "width": 34,
+            "height": 34,
+            "sensor": true
+          },
+          "group": "Collectibles"
+        },
+        {
+          "id": 11,
+          "name": "Gold Coin",
+          "transform": {
+            "x": 9,
+            "y": 86,
+            "layer": 2
+          },
+          "sprite": {
+            "image": "Sprites/Gold Coin.png",
+            "width": 38,
+            "height": 38
+          },
+          "animation": {
+            "clips": [
+              {
+                "name": "Idle",
+                "fps": 9,
+                "frames": [
+                  {
+                    "name": "idle_0",
+                    "x": 0,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_1",
+                    "x": 18,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_2",
+                    "x": 36,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_3",
+                    "x": 54,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_4",
+                    "x": 72,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_5",
+                    "x": 90,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  }
+                ]
+              }
+            ]
+          },
+          "body": {
+            "collider": "CIRCLE",
+            "width": 34,
+            "height": 34,
+            "sensor": true
+          },
+          "group": "Collectibles"
+        },
+        {
+          "id": 12,
+          "name": "Gold Coin",
+          "transform": {
+            "x": 90,
+            "y": 86,
+            "layer": 2
+          },
+          "sprite": {
+            "image": "Sprites/Gold Coin.png",
+            "width": 38,
+            "height": 38
+          },
+          "animation": {
+            "clips": [
+              {
+                "name": "Idle",
+                "fps": 9,
+                "frames": [
+                  {
+                    "name": "idle_0",
+                    "x": 0,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_1",
+                    "x": 18,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_2",
+                    "x": 36,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_3",
+                    "x": 54,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_4",
+                    "x": 72,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_5",
+                    "x": 90,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  }
+                ]
+              }
+            ]
+          },
+          "body": {
+            "collider": "CIRCLE",
+            "width": 34,
+            "height": 34,
+            "sensor": true
+          },
+          "group": "Collectibles"
+        },
+        {
+          "id": 13,
+          "name": "Gold Coin",
+          "transform": {
+            "x": 169,
+            "y": 112,
+            "layer": 2
+          },
+          "sprite": {
+            "image": "Sprites/Gold Coin.png",
+            "width": 38,
+            "height": 38
+          },
+          "animation": {
+            "clips": [
+              {
+                "name": "Idle",
+                "fps": 9,
+                "frames": [
+                  {
+                    "name": "idle_0",
+                    "x": 0,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_1",
+                    "x": 18,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_2",
+                    "x": 36,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_3",
+                    "x": 54,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_4",
+                    "x": 72,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_5",
+                    "x": 90,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  }
+                ]
+              }
+            ]
+          },
+          "body": {
+            "collider": "CIRCLE",
+            "width": 34,
+            "height": 34,
+            "sensor": true
+          },
+          "group": "Collectibles"
+        },
+        {
+          "id": 14,
+          "name": "Gold Coin",
+          "transform": {
+            "x": 248,
+            "y": 147,
+            "layer": 2
+          },
+          "sprite": {
+            "image": "Sprites/Gold Coin.png",
+            "width": 38,
+            "height": 38
+          },
+          "animation": {
+            "clips": [
+              {
+                "name": "Idle",
+                "fps": 9,
+                "frames": [
+                  {
+                    "name": "idle_0",
+                    "x": 0,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_1",
+                    "x": 18,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_2",
+                    "x": 36,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_3",
+                    "x": 54,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_4",
+                    "x": 72,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  },
+                  {
+                    "name": "idle_5",
+                    "x": 90,
+                    "y": 0,
+                    "w": 18,
+                    "h": 18
+                  }
+                ]
+              }
+            ]
+          },
+          "body": {
+            "collider": "CIRCLE",
+            "width": 34,
+            "height": 34,
+            "sensor": true
+          },
+          "group": "Collectibles"
+        },
+        {
+          "id": 15,
+          "name": "Checkpoint",
+          "transform": {
+            "x": 383,
+            "y": 121,
+            "layer": -1
+          },
+          "sprite": {
+            "image": "Sprites/Checkpoint.png",
+            "width": 90,
+            "height": 132
+          },
+          "body": {
+            "sensor": true,
+            "width": 54,
+            "height": 126
+          }
+        },
+        {
+          "id": 20,
+          "name": "Coin Counter",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layer": 10
+          },
+          "widget": {
+            "kind": "LABEL",
+            "text": "COINS    0 / 5",
+            "anchor": "TOP_LEFT",
+            "height": 38,
+            "color": "ffffffff"
+          },
+          "group": "HUD"
+        },
+        {
+          "id": 21,
+          "name": "Left",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layer": 10
+          },
+          "widget": {
+            "kind": "BUTTON",
+            "text": "<",
+            "width": 84,
+            "height": 76,
+            "anchor": "BOTTOM_LEFT",
+            "event": "left",
+            "background": "1c283acc"
+          },
+          "group": "HUD"
+        },
+        {
+          "id": 22,
+          "name": "Right",
+          "transform": {
+            "x": 94,
+            "y": 0,
+            "layer": 10
+          },
+          "widget": {
+            "kind": "BUTTON",
+            "text": ">",
+            "width": 84,
+            "height": 76,
+            "anchor": "BOTTOM_LEFT",
+            "event": "right",
+            "background": "1c283acc"
+          },
+          "group": "HUD"
+        },
+        {
+          "id": 23,
+          "name": "Jump",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layer": 10
+          },
+          "widget": {
+            "kind": "BUTTON",
+            "text": "JUMP",
+            "width": 120,
+            "height": 76,
+            "anchor": "BOTTOM_RIGHT",
+            "event": "jump",
+            "background": "1c283acc"
+          },
+          "group": "HUD"
+        }
+      ]
+    },
+    {
+      "name": "Summit",
+      "entities": [
+        {
+          "id": 3,
+          "name": "Blue Peaks",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layer": -10
+          },
+          "locked": true,
+          "sprite": {
+            "image": "Sprites/Blue Peaks.png",
+            "width": 1304,
+            "height": 734,
+            "parallax": 0.15
+          },
+          "group": "Environment"
+        },
+        {
+          "id": 1,
+          "name": "Level complete",
+          "transform": {
+            "x": 0,
+            "y": 60,
+            "layer": 2
+          },
+          "widget": {
+            "kind": "LABEL",
+            "text": "Summit reached!",
+            "width": 390,
+            "height": 60,
+            "color": "172745ff"
+          }
+        },
+        {
+          "id": 2,
+          "name": "Play again",
+          "transform": {
+            "x": 0,
+            "y": -23,
+            "layer": 2
+          },
+          "widget": {
+            "kind": "BUTTON",
+            "text": "PLAY AGAIN",
+            "event": "again",
+            "width": 216,
+            "height": 64
+          },
+          "script": "Scripts/Restart.lua"
+        }
+      ]
+    }
+  ]
+}

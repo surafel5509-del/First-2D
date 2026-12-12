@@ -1,0 +1,74 @@
+package io.first2d.runtime
+
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.Input
+import com.badlogic.gdx.utils.Disposable
+import io.first2d.engine.Project
+import io.first2d.runtime.graphics.Resources
+import io.first2d.runtime.graphics.SceneRenderer
+import io.first2d.runtime.graphics.View
+import io.first2d.runtime.ui.Hud
+import ktx.app.KtxInputAdapter
+
+/** Both standalone games and editor previews call this exact frame and input path. */
+class Player(val data: Project, start: Int, val resources: Resources,
+             private val host: SessionHost? = null, private val report: (String) -> Unit = {}) : KtxInputAdapter, Disposable {
+    val session = Session(data, start, host) { report(it) }
+    val view = View()
+    val hud = Hud(resources)
+    private val keys = HashMap<Int, String>()
+    private var loaded = session.world
+    var paused: Boolean
+        get() = session.clock.paused
+        set(value) { session.clock.paused = value; session.controls.reset() }
+
+    init {
+        for (binding in data.controls) keys[Input.Keys.valueOf(binding.key)] = binding.action
+        resources.preload(loaded.scene)
+    }
+    override fun keyDown(keycode: Int): Boolean {
+        val action = keys[keycode] ?: return false
+        if (!paused) session.controls.set(action, true)
+        return true
+    }
+    override fun keyUp(keycode: Int): Boolean {
+        session.controls.set(keys[keycode] ?: return false, false)
+        return true
+    }
+    private fun pointer(x: Int, y: Int): Boolean {
+        val px = x.toFloat(); val py = (Gdx.graphics.height - y).toFloat()
+        if (!view.contains(px, py)) return false
+        session.controls.x = view.worldX(px); session.controls.y = view.worldY(py)
+        return true
+    }
+    override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+        if (paused) return false
+        view.game(loaded)
+        // HUD controls are hit first so a button on top of the world never moves the camera.
+        if (hud.touch(loaded, view, screenX, screenY, pointer, true, session.controls)) return true
+        if (!pointer(screenX, screenY)) return false
+        session.controls.set("touch", true)
+        return true
+    }
+    override fun touchDragged(screenX: Int, screenY: Int, pointer: Int) = pointer(screenX, screenY)
+    override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+        hud.touch(loaded, view, screenX, screenY, pointer, false, session.controls)
+        session.controls.set("touch", false)
+        return false
+    }
+    fun step() { paused = true; session.clock.singleStep(session) }
+    /** Advances a fixed number of ticks without rendering; used by tests and the profiler. */
+    fun advance(ticks: Int) { repeat(ticks) { session.clock.singleStep(session) } }
+    fun frame(renderer: SceneRenderer, elapsed: Float, x: Int, y: Int, width: Int, height: Int) {
+        session.clock.advance(elapsed, session)
+        if (loaded !== session.world) {
+            loaded = session.world
+            resources.preload(loaded.scene)
+        }
+        view.set(x, y, width, height).game(loaded)
+        renderer.render(loaded, view)
+        hud.draw(loaded, view, session.controls)
+    }
+    fun suspend() { session.controls.reset(); hud.releaseAll(session.controls) }
+    override fun dispose() { suspend(); hud.dispose() }
+}
