@@ -9,6 +9,7 @@ import io.first2d.scripting.ScriptApi
 import io.first2d.scripting.ScriptHost
 import io.first2d.scripting.Scripts
 import io.first2d.systems.Mover
+import io.first2d.systems.Particles
 import io.first2d.systems.Space
 import io.first2d.engine.PIXELS_PER_METRE
 import io.first2d.engine.halfWidth
@@ -44,6 +45,19 @@ class Session(private val source: Project, start: Int = source.start,
     })
     private val sounds = HashMap<Int, Long>()
     private val sceneMap = HashMap<Int, Entity>()
+    val particles = Particles()
+
+    /** Emission is simulation state, so it advances on the fixed tick with everything else. */
+    private fun emit(dt: Float) {
+        val list = world.drawOrder
+        for (i in list.indices) {
+            val e = list[i]
+            val emitter = e.emitter ?: continue
+            if (!e.enabled) continue
+            particles.emit(e.id, e.transform.x, e.transform.y, emitter, dt)
+        }
+        particles.step(dt) { world[it]?.emitter }
+    }
 
     private inner class SessionApi(private val self: Entity) : ScriptApi {
         override fun entity() = self
@@ -178,6 +192,7 @@ class Session(private val source: Project, start: Int = source.start,
                 }
             }
         }
+        emit(dt)
         controls.finishTick()
     }
 
