@@ -1,0 +1,68 @@
+package io.first2d.verification
+
+import io.first2d.engine.AndroidSettings
+import io.first2d.engine.Project
+import io.first2d.project.*
+import java.io.File
+
+fun exportChecks(sample: File) = suite("export staging / build plan") {
+    val store = ProjectStore(sample)
+    val project = Codec.decode(sample.resolve("project.json").readText())
+    val work = java.nio.file.Files.createTempDirectory("first2d-export").toFile()
+    try {
+        val data = Exporter.stage(project, store, work)
+        val staged = Codec.decode(data.resolve("project.json").readText())
+        check(staged.title == project.title)
+        check(data.resolve("assets/Sprites/Player.png").isFile) { "Assets were not staged" }
+        check(File(data, "assets").isDirectory && File(data, "assets/Sprites").isDirectory)
+        val settings = Exporter.parse(work.resolve("game.properties").readText())
+        check(settings.getProperty("packageId") == "io.first2d.cloudhop")
+        check(settings.getProperty("orientation") == "sensorLandscape")
+        check(!work.resolve("game.properties").readText().contains("password", ignoreCase = true))
+
+        // Debug planning needs no keystore and never prints a secret.
+        val debug = Exporter.request(work, BuildKind.DEBUG, OutputKind.APK, emptyMap())
+        check(debug.arguments().contains(":android:assembleGameDebug"))
+        check("-Pfirst2dStage=${work.absolutePath}/build/first2d/stage" in debug.arguments())
+        check(!debug.display().contains("<redacted>"))
+
+        rejects { Exporter.request(work, BuildKind.RELEASE, OutputKind.AAB, emptyMap()) }
+        val key = File(work, "release.jks").apply { writeBytes(ByteArray(16) { 1 }) }
+        val env = mapOf(
+            Exporter.ENV_STORE to key.absolutePath,
+            Exporter.ENV_STORE_PASS to "sup3rSecret!",
+            Exporter.ENV_ALIAS to "upload",
+            Exporter.ENV_KEY_PASS to "anotherSecret!"
+        )
+        val release = Exporter.request(work, BuildKind.RELEASE, OutputKind.AAB, env)
+        val shown = release.display()
+        check("sup3rSecret!" !in shown && "anotherSecret!" !in shown) { "Credentials leaked: $shown" }
+        check(BundleArguments.of(release).contains("bundle")) { "AAB request did not ask for a bundle" }
+        // Missing or weak credentials are rejected rather than producing an unsigned release.
+        rejects { Exporter.request(work, BuildKind.RELEASE, OutputKind.APK, env + (Exporter.ENV_KEY_PASS to "x")) }
+        rejects {
+            Exporter.request(work, BuildKind.RELEASE, OutputKind.APK,
+                env + (Exporter.ENV_STORE to File(work, "absent.jks").absolutePath))
+        }
+
+        val out = File(work, "outputs").apply { mkdirs() }
+        File(out, "app-debug.apk").writeText("x")
+        check(Exporter.artifact(out, OutputKind.APK)?.name == "app-debug.apk")
+        check(Exporter.artifact(out, OutputKind.AAB) == null)
+
+        // The staged properties also drive a valid Android settings round trip.
+        val android = AndroidSettings().apply {
+            appName = settings.getProperty("appName"); packageId = settings.getProperty("packageId")
+            versionCode = settings.getProperty("versionCode").toInt(); versionName = settings.getProperty("versionName")
+            orientation = settings.getProperty("orientation")
+        }
+        project.android = android
+        Validation.project(project)
+        check(project.android.appName == "Cloud Hop")
+    } finally { work.deleteRecursively() }
+}
+
+/** Small helper so tests assert the artifact request without parsing every flag. */
+object BundleArguments {
+    fun of(request: io.first2d.project.BuildRequest) = request.arguments().filter { it.contains("bundle") }.joinToString(" ")
+}

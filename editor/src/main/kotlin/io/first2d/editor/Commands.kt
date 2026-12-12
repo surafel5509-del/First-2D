@@ -6,6 +6,9 @@ import io.first2d.editor.model.Tool
 import io.first2d.editor.ui.Option
 import io.first2d.engine.*
 import io.first2d.project.Archive
+import io.first2d.project.BuildKind
+import io.first2d.project.Exporter
+import io.first2d.project.OutputKind
 import io.first2d.project.Codec
 import io.first2d.project.atomicWrite
 import java.io.File
@@ -156,29 +159,19 @@ fun Studio.archive() {
     host.share(path, doc.project.title.replace(Regex("[^a-zA-Z0-9_-]"), "_") + ".f2d")
     report("Project archive prepared for Android SDK host")
 }
-/** Writes the validated export input the Android module consumes. */
-fun Studio.stageBuild(directory: File) {
+/** Writes the validated export input the Android module consumes, then plans the build. */
+fun Studio.stageBuild(directory: File) = attempt {
     save()
-    directory.mkdirs()
-    val data = directory.resolve("data")
-    data.mkdirs()
-    atomicWrite(data.resolve("project.json"), Codec.encode(doc.project).toByteArray())
-    val target = data.resolve("assets")
-    target.deleteRecursively(); target.mkdirs()
-    store.assets.walkTopDown().onEnter { !Files.isSymbolicLink(it.toPath()) }
-        .filter { it.isFile && !it.name.startsWith('.') }.forEach {
-            val out = target.resolve(it.relativeTo(store.assets).invariantSeparatorsPath)
-            out.parentFile.mkdirs(); it.copyTo(out, overwrite = true)
+    Exporter.stage(doc.project, store, directory)
+    val environment = System.getenv()
+    for ((label, kind, output) in listOf(
+        Triple("debug APK", BuildKind.DEBUG, OutputKind.APK),
+        Triple("release AAB", BuildKind.RELEASE, OutputKind.AAB)
+    )) {
+        val request = try { Exporter.request(directory, kind, output, environment) } catch (ex: IllegalArgumentException) {
+            report("$label plan: ${ex.message}"); continue
         }
-    val settings = doc.project.android
-    val properties = StringBuilder()
-    properties.appendLine("packageId=" + settings.packageId)
-    properties.appendLine("appName=" + settings.appName.replace(Regex("[\\r\\n]"), " "))
-    properties.appendLine("versionCode=" + settings.versionCode)
-    properties.appendLine("versionName=" + settings.versionName)
-    properties.appendLine("orientation=" + settings.orientation)
-    properties.appendLine("permissions=" + settings.permissions.joinToString(","))
-    properties.appendLine("icon=" + settings.icon)
-    atomicWrite(directory.resolve("game.properties"), properties.toString().toByteArray())
+        report("$label: " + request.display())
+    }
     report("Export staged in ${directory.path}")
 }
