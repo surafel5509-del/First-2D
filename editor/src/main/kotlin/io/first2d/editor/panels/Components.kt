@@ -51,21 +51,12 @@ internal fun Inspector.components(e: Entity) {
 }
 
 internal fun Inspector.addComponent(e: Entity) {
-    fun add(title: String, icon: String, doAdd: () -> Unit) = Option(title, icon) { doc.edit(doAdd) }
+    fun add(type: io.first2d.editor.ComponentType) = Option(type.title, type.icon) { doc.edit { type.add(e) } }
     ui.menu(buildList {
-        if (e.sprite == null) add(add("Sprite Renderer", "image") { e.sprite = Sprite() })
-        if (e.body == null) add(add("Rigid body", "box") {
-            e.body = RigidBody().apply { e.sprite?.let { width = it.width; height = it.height } }
-        })
-        if (e.camera == null) add(add("Camera", "camera") { e.camera = Camera().apply { active = doc.world.camera() == null } })
-        if (e.animation == null) add(add("Animation", "film") { e.animation = Animator() })
-        if (e.tiles == null) add(add("Tile layer", "grid-3x3") { e.tiles = TileLayer() })
-        if (e.emitter == null) add(add("Particle emitter", "sparkles") { e.emitter = Emitter() })
-        if (e.light == null) add(add("Light", "lightbulb") { e.light = Light() })
-        if (e.sound == null) add(add("Audio source", "volume-2") { e.sound = AudioSource() })
-        if (e.widget == null) add(add("UI element", "type") { e.widget = Widget() })
+        io.first2d.editor.Components.registry.missing(e).forEach { add(it) }
+        // Scripts are files, not registered types: the browser owns the list.
         app.browser.files.filter { it.endsWith(".lua") }.forEach { file ->
-            add(add("Script: ${file.substringAfterLast('/')}", "file-code-2") { e.script = file })
+            add(Option("Script: ${file.substringAfterLast('/')}", "file-code-2") { doc.edit { e.script = file } })
         }
     })
 }

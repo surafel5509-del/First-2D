@@ -25,3 +25,28 @@ fun documentChecks() = suite("editor / multi-object transactions") {
     check(doc.scene.name == "Clone" && doc.world[2] !== doc.project.scenes[0].entities[1])
     doc.undo(); check(doc.scene.name == "Sky Meadow")
 }
+
+/** The component registry is the extension point; plugins must be able to add types safely. */
+fun extensionChecks() = suite("component registry") {
+    val registry = io.first2d.editor.ComponentRegistry().apply {
+        register(io.first2d.editor.ComponentType("Sprite", "image", 0, { it.sprite != null }) { it.sprite = io.first2d.engine.Sprite() })
+        register(io.first2d.editor.ComponentType("Body", "box", 1, { it.body != null }) { it.body = io.first2d.engine.RigidBody() })
+    }
+    val e = io.first2d.engine.Entity()
+    check(registry.missing(e).map { it.title } == listOf("Sprite", "Body")) { "Ordering must follow registration order" }
+    registry.all.first { it.title == "Sprite" }.add(e)
+    check(e.sprite != null) { "Adding a component must mutate the entity" }
+    check(registry.missing(e).map { it.title } == listOf("Body")) { "Present components must not be offered again" }
+    rejects { registry.register(io.first2d.editor.ComponentType("sprite", "image", present = { false }) { }) }
+    // The built-in set is complete and unique, so the Add menu covers every component.
+    val builtIn = io.first2d.editor.Components.registry.all.map { it.title }
+    check(builtIn.toSet().size == builtIn.size)
+    check(builtIn.containsAll(listOf("Sprite Renderer", "Rigid body", "Camera", "Animation", "Tile layer",
+        "Particle emitter", "Light", "Audio source", "UI element"))) { "Missing built-in component types: $builtIn" }
+    // Every built-in add function must produce a component the inspector can then show.
+    for (type in io.first2d.editor.Components.registry.all) {
+        val target = io.first2d.engine.Entity()
+        type.add(target)
+        check(type.present(target)) { "${type.title} did not mark itself present" }
+    }
+}

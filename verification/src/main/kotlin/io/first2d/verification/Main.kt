@@ -6,6 +6,7 @@ fun main() {
     projectChecks()
     renderingChecks()
     documentChecks()
+    extensionChecks()
     gameChecks()
     assetChecks(sampleRoot())
     animationChecks(sampleRoot())
