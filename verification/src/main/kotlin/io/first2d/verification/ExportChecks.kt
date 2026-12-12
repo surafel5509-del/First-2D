@@ -18,6 +18,14 @@ fun exportChecks(sample: File) = suite("export staging / build plan") {
         val settings = Exporter.parse(work.resolve("game.properties").readText())
         check(settings.getProperty("packageId") == "io.first2d.cloudhop")
         check(settings.getProperty("orientation") == "sensorLandscape")
+        // The Android module reads a manifest and res from the stage; both must exist.
+        val manifest = work.resolve("AndroidManifest.xml")
+        check(manifest.isFile) { "Staged manifest missing" }
+        val xml = manifest.readText()
+        check("android:screenOrientation=\"sensorLandscape\"" in xml)
+        check("io.first2d.android.GameActivity" in xml && "LAUNCHER" in xml)
+        check("uses-permission" !in xml) { "Default project declares no permissions" }
+        check(work.resolve("res/values/strings.xml").readText().contains("Cloud Hop"))
         check(!work.resolve("game.properties").readText().contains("password", ignoreCase = true))
 
         // Debug planning needs no keystore and never prints a secret.
@@ -37,7 +45,20 @@ fun exportChecks(sample: File) = suite("export staging / build plan") {
         val release = Exporter.request(work, BuildKind.RELEASE, OutputKind.AAB, env)
         val shown = release.display()
         check("sup3rSecret!" !in shown && "anotherSecret!" !in shown) { "Credentials leaked: $shown" }
-        check(BundleArguments.of(release).contains("bundle")) { "AAB request did not ask for a bundle" }
+        check(release.arguments().any { it == ":android:bundleGameRelease" }) { "AAB must use the bundle task" }
+        check(release.arguments().none { it == ":android:assembleGameRelease" })
+        val apk = Exporter.request(work, BuildKind.RELEASE, OutputKind.APK, env)
+        check(apk.arguments().any { it == ":android:assembleGameRelease" })
+
+        // App names are user text: XML metacharacters must be escaped, not injected.
+        val odd = Codec.copy(project)
+        odd.android.appName = "Tom & Jerry <Beta>"
+        val oddDir = File(work, "odd").apply { mkdirs() }
+        Exporter.stage(odd, store, oddDir)
+        val oddXml = oddDir.resolve("res/values/strings.xml").readText()
+        check("Tom &amp; Jerry &lt;Beta&gt;" in oddXml) { "App name was not escaped: $oddXml" }
+        check("<Beta>" !in oddXml)
+        rejects { Exporter.stage(odd.apply { android.packageId = "Bad Package" }, store, File(work, "bad")) }
         // Missing or weak credentials are rejected rather than producing an unsigned release.
         rejects { Exporter.request(work, BuildKind.RELEASE, OutputKind.APK, env + (Exporter.ENV_KEY_PASS to "x")) }
         rejects {

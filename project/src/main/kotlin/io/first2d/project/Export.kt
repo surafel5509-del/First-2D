@@ -21,7 +21,9 @@ class BuildRequest(
 
     fun arguments(): List<String> = buildList {
         add(if (OperatingSystem.isWindows()) "gradlew.bat" else "./gradlew")
-        add(":android:assemble" + if (kind == BuildKind.DEBUG) "GameDebug" else "GameRelease")
+        // AABs come from bundleGameRelease; assembleGameRelease would emit an APK instead.
+        val flavor = if (kind == BuildKind.DEBUG) "GameDebug" else "GameRelease"
+        add(if (output == OutputKind.AAB) ":android:bundle$flavor" else ":android:assemble$flavor")
         add("--no-daemon")
         add("-Pfirst2dStage=" + stage.absolutePath)
         if (kind == BuildKind.RELEASE) {
@@ -30,7 +32,6 @@ class BuildRequest(
             add("-Pandroid.injected.signing.key.alias=" + (signing?.alias ?: ""))
             add("-Pandroid.injected.signing.key.password=" + (signing?.keyPass ?: SECRET))
         }
-        if (output == OutputKind.AAB) add("-Pandroid.bundle=true")
     }
 
     /** Never returns the real passwords; callers may log this freely. */
@@ -81,6 +82,7 @@ object Exporter {
             }
         atomicWrite(data.resolve("project.json"), Codec.encode(project).toByteArray())
         atomicWrite(destination.resolve("game.properties"), properties(project.android).toByteArray())
+        manifest(destination, project.android)
         return data
     }
 
@@ -93,6 +95,56 @@ object Exporter {
         appendLine("orientation=" + settings.orientation)
         appendLine("permissions=" + settings.permissions.joinToString(","))
         appendLine("icon=" + settings.icon)
+    }
+
+    /**
+     * Launcher manifest for the installed game. Orientation, label and permissions come from the
+     * project; the activity itself is First2D's runtime host.
+     */
+    fun manifest(destination: File, settings: AndroidSettings): File {
+        Validation.android(settings)
+        val orientation = settings.orientation
+        val permissions = settings.permissions.joinToString("") { "    <uses-permission android:name=\"android.permission.$it\" />\n" }
+        val text = """<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+$permissions    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:hardwareAccelerated="true"
+        android:theme="@style/GameTheme">
+        <activity
+            android:name="io.first2d.android.GameActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode|density|smallestScreenSize"
+            android:exported="true"
+            android:screenOrientation="$orientation">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+"""
+        val file = destination.resolve("AndroidManifest.xml")
+        atomicWrite(file, text.toByteArray())
+        val name = destination.resolve("res/values/strings.xml")
+        name.parentFile.mkdirs()
+        atomicWrite(name, "<resources>\n    <string name=\"app_name\">${escape(settings.appName)}</string>\n</resources>\n".toByteArray())
+        return file
+    }
+
+    /** App names are user text, so XML metacharacters and control characters are escaped. */
+    private fun escape(value: String) = buildString {
+        for (c in value) when {
+            c == '&' -> append("&amp;")
+            c == '<' -> append("&lt;")
+            c == '>' -> append("&gt;")
+            c == '\'' -> append("&apos;")
+            c == '"' -> append("&quot;")
+            c.code < 0x20 -> Unit
+            else -> append(c)
+        }
     }
 
     fun parse(text: String): Properties = Properties().apply { load(text.reader()) }

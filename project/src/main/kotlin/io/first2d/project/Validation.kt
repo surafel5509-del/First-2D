@@ -22,12 +22,7 @@ object Validation {
         require(p.start in p.scenes.indices && p.scenes.map { it.name }.distinct().size == p.scenes.size) {
             "Select a start scene and use unique scene names"
         }
-        with(p.android) {
-            require(appName.isNotBlank() && appName.length <= 80 && packageId.matches(identifier)) { "Invalid Android app name or package" }
-            require(versionCode in 1..2_100_000_000 && versionName.matches(Regex("[a-zA-Z0-9._-]{1,50}"))) { "Invalid app version" }
-            require(orientation in orientations && permissions.all { it in Validation.permissions })
-            if (icon.isNotEmpty()) asset(icon)
-        }
+        android(p.android)
         with(p.mix) { require(master in 0f..1f && music in 0f..1f && sfx in 0f..1f) }
         for (scene in p.scenes) {
             require(scene.name.isNotBlank() && scene.viewWidth in 1f..65536f && scene.viewHeight in 1f..65536f)
@@ -39,6 +34,16 @@ object Validation {
                     throw IllegalArgumentException("${entity.name}: ${ex.message}", ex)
                 }
             }
+        }
+    }
+
+    /** Shared by the project and the export pipeline so a staged build is never less checked. */
+    fun android(settings: AndroidSettings) {
+        with(settings) {
+            require(appName.isNotBlank() && appName.length <= 80 && packageId.matches(identifier)) { "Invalid Android app name or package" }
+            require(versionCode in 1..2_100_000_000 && versionName.matches(Regex("[a-zA-Z0-9._-]{1,50}"))) { "Invalid app version" }
+            require(orientation in orientations && permissions.all { it in Validation.permissions })
+            if (icon.isNotEmpty()) asset(icon)
         }
     }
 
