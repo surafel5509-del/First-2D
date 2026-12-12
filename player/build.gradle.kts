@@ -19,6 +19,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // GameBuilder replaces this fixed resource slot with a user-selected PNG at export time.
+    buildTypes { getByName("release") { isCrunchPngs = false } }
 }
 kotlin { jvmToolchain(17) }
 
