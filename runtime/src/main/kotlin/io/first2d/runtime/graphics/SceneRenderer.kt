@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer
 import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.utils.Disposable
 import io.first2d.engine.*
+import io.first2d.project.Tween
 import kotlin.math.abs
 
 /** One scene pass. The caller may draw other panels before or after, but must end its batch first. */
@@ -117,13 +118,22 @@ class SceneRenderer(private val resources: Resources) : Disposable {
         val cy = t.y + view.centerY * (1f - sprite.parallax)
         val w = sprite.width
         val h = sprite.height
-        if (!view.visible(cx, cy, (abs(w * t.scaleX) + abs(h * t.scaleY)) * .5f)) {
+        // Keyframed clips add local offsets on top of the base transform without touching it.
+        val key = e.animation?.let { animator ->
+            val clip = animator.clip ?: return@let null
+            if (clip.keys.isEmpty()) null else Tween.sample(clip, animator.elapsed)
+        }
+        val scaleX = t.scaleX * (key?.scale ?: 1f)
+        val scaleY = t.scaleY * (key?.scale ?: 1f)
+        val rotation = t.rotation + (key?.rotation ?: 0f)
+        if (!view.visible(cx, cy, (abs(w * scaleX) + abs(h * scaleY)) * .5f)) {
             culled++
             return
         }
         val image = resources.image(sprite.image, sprite.region)
-        val frame = e.animation?.let { it.clips[it.start].frames.firstOrNull() }
-        val region = if (frame != null && frame.x <= image.regionWidth - frame.w && frame.y <= image.regionHeight - frame.h) {
+        // The runtime cursor advances frame indices; draw exactly the frame the animator selected.
+        val frame = e.animation?.current()
+        val region = if (frame != null && frame.fits(image.regionWidth, image.regionHeight)) {
             part.setRegion(image, frame.x, frame.y, frame.w, frame.h)
             part
         } else image
@@ -142,7 +152,8 @@ class SceneRenderer(private val resources: Resources) : Disposable {
             Blend.ALPHA -> Unit
         }
         batch.color = resources.color(sprite.tint)
-        batch.draw(region, cx - w * .5f, cy - h * .5f, w * .5f, h * .5f, w, h, t.scaleX, t.scaleY, t.rotation)
+        batch.draw(region, cx - w * .5f + (key?.x ?: 0f), cy - h * .5f + (key?.y ?: 0f),
+            w * .5f, h * .5f, w, h, scaleX, scaleY, rotation)
         if (sprite.blend != Blend.ALPHA) batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
         if (shader != null) batch.shader = null
         sprites++

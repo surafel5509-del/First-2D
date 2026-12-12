@@ -8,7 +8,10 @@ class Frame(
     var w: Int = 0,
     var h: Int = 0,
     var event: String = ""
-)
+) {
+    /** A frame may only be cut out when it lies inside the sheet; otherwise the full image draws. */
+    fun fits(width: Int, height: Int) = w > 0 && h > 0 && x >= 0 && y >= 0 && x <= width - w && y <= height - h
+}
 
 enum class Easing { LINEAR, STEP, SMOOTH, EASE_IN, EASE_OUT }
 
@@ -35,6 +38,13 @@ class Animator {
     var frame = 0
     var elapsed = 0f
     var playing = true
+
+    val clip: Clip? get() = clips.getOrNull(start)
+
+    /** Frame the renderer must draw: the cursor, clamped, falling back to the clip's first frame. */
+    fun current(): Frame? = clip?.frames?.let { frames ->
+        frames.getOrNull(frame.coerceIn(0, frames.size - 1))
+    }
 
     fun play(name: String, restart: Boolean = false): Boolean {
         val next = clips.indexOfFirst { it.name == name }

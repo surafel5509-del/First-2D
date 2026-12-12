@@ -8,6 +8,8 @@ fun main() {
     documentChecks()
     gameChecks()
     assetChecks(sampleRoot())
+    animationChecks(sampleRoot())
+    tweenChecks()
     systemChecks()
     audioChecks()
     statsChecks()

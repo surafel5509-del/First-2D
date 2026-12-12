@@ -5,4 +5,5 @@ plugins {
 
 dependencies {
     api(project(":runtime"))
+    api(project(":assets"))
 }

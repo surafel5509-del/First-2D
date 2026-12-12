@@ -1,6 +1,9 @@
 package io.first2d.runtime
 
+import kotlin.math.floor
+
 import io.first2d.engine.*
+import io.first2d.project.Tween
 import io.first2d.engine.halfWidth
 import io.first2d.engine.halfHeight
 import io.first2d.physics.PhysicsWorld
@@ -183,7 +186,15 @@ class Session(private val source: Project, start: Int = source.start,
             val a = e.animation ?: continue
             if (!e.enabled) continue
             if (a.playing) a.elapsed += dt
-            val clip = a.clips[a.start]
+            val clip = a.clip ?: continue
+            // Keyframes and sprite frames share one clock; a keyed clip wraps on its duration.
+            if (clip.keys.isNotEmpty()) {
+                val span = Tween.duration(clip)
+                if (a.elapsed >= span) {
+                    a.elapsed -= span * floor(a.elapsed / span)
+                    if (!clip.loop) a.playing = false
+                }
+            }
             val count = clip.frames.size
             if (count == 0) continue
             if (!a.playing && !clip.loop) continue

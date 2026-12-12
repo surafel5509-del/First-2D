@@ -23,6 +23,7 @@ class ScenePanel(private val app: Studio) {
     lateinit var bounds: Area
         private set
     val tileEditor = TileCanvas(app)
+    val sheetEditor = SheetEditor(app)
     private fun px(i: Int) = (i * ui.scale).roundToInt()
     fun worldX(x: Int) = view.worldX(x * ui.scale)
     fun worldY(y: Int) = view.worldY((ui.h - y) * ui.scale)
@@ -55,6 +56,7 @@ class ScenePanel(private val app: Studio) {
         if (!state.game) {
             if (hudCanvas.active) hudCanvas.draw(bounds, doc.scene.viewWidth, doc.scene.viewHeight)
             else if (tileEditor.active) tileEditor.draw(bounds)
+            else if (sheetEditor.active) sheetEditor.draw(bounds)
             else {
                 if (state.grid) grid()
                 selection()
@@ -83,10 +85,15 @@ class ScenePanel(private val app: Studio) {
             later { state.maximize = !state.maximize }
         if (!state.game && a.w >= 560) {
             if (button("panels-top-left", "Design HUD", a.end - 189, y - 15, hudCanvas.active, size = 16)) later {
-                hudCanvas.toggle(); if (hudCanvas.active) tileEditor.active = false
+                hudCanvas.toggle(); if (hudCanvas.active) { tileEditor.active = false; sheetEditor.active = false }
             }
             if (button("grid-3x3", "Paint tiles", a.end - 225, y - 15, tileEditor.active, size = 16)) later {
-                tileEditor.toggle(); if (tileEditor.active) hudCanvas.active = false
+                tileEditor.toggle(); if (tileEditor.active) { hudCanvas.active = false; sheetEditor.active = false }
+            }
+            if (a.w >= 630) {
+                if (button("film", "Animate frames", a.end - 261, y - 15, sheetEditor.active, size = 16)) later {
+                    sheetEditor.toggle(); if (sheetEditor.active) { hudCanvas.active = false; tileEditor.active = false }
+                }
             }
         }
         if (!state.game && a.w >= 380) {

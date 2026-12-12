@@ -138,6 +138,7 @@ class Studio(val host: Host) : KtxApplicationAdapter {
         ScreenUtils.clear(.065f, .071f, .087f, 1f)
         ui.begin()
         shell.draw()
+        if (player == null) scenePanel.sheetEditor.update(Gdx.graphics.deltaTime)
         attempt { ui.finish() }
         stats.sample(Gdx.graphics.deltaTime, doc.scene.entities.count { it.enabled }, renderer.draws,
             renderer.sprites, renderer.tiles, resources.textures)
