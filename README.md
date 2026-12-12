@@ -12,7 +12,7 @@
 - **Worlds and cameras:** worlds up to 15,360 × 8,640 authoring units, following or fixed camera, culling, parallax layers, editable movement/gravity/jump settings, and independent world geometry per scene.
 - **Editor:** landscape, touch-first hierarchy and inspector, selection, move/rotate/scale, panning, pinch zoom, grid/snap, undo/redo, scene framing, and compact-screen layouts.
 - **Art and tiles:** PNG/JPEG/WebP imports, sprite sheets and animation clips, reusable prefabs, sparse terrain painting/fill/erase, tile collision, layers, and image/audio libraries. Included art and audio assets are original to this project.
-- **Simulation:** fixed-step game loop, platform and top-down controllers, keyboard/touch controls, collision and tile maps, moving ledges, springs, checkpoints, hazards, particles, and audio cues.
+- **Simulation:** fixed-step game loop, platform and top-down controllers, keyboard/touch controls, collision and tile maps, moving ledges, springs, checkpoints, hazards, particles, and audio cues. The engine now also exposes a deterministic rigid-body physics API with circle/box collision, static/kinematic/dynamic bodies, materials, impulses and force integration.
 - **Gameplay logic:** beginner-friendly event/condition/action links and object-targeted scene signals. Signals support start, contact, leave and simulation timers; conditions; show/hide/toggle, messages and scene transitions. Invalid links are reported in Play and export validation.
 - **Test and build:** in-editor Play, pause/restart, runtime debugger, collider view, counters/timing, slow motion and single-step. Build, sign, verify and save a standalone APK using the on-device pipeline.
 
