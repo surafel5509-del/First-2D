@@ -9,6 +9,8 @@ fun main() {
     gameChecks()
     assetChecks(sampleRoot())
     systemChecks()
+    audioChecks()
+    statsChecks()
     suite("engine") {
         val clock = FixedClock()
         var elapsed = 0f

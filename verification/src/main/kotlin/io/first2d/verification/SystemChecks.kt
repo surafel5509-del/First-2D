@@ -62,3 +62,20 @@ fun systemChecks() {
         check(Shadows.reaches(0xffff, 1f) && !Shadows.reaches(0x0001, 3.2f))
     }
 }
+
+fun statsChecks() = suite("frame statistics") {
+    val stats = io.first2d.runtime.Stats(window = 8)
+    stats.setBudget(60)
+    repeat(4) { stats.sample(1f / 120f, 5, 2, 10, 4, 3) }
+    check(kotlin.math.abs(stats.fps - 120f) < .01f && stats.dropped == 0L)
+    check(stats.peakSprites == 14 && stats.lastTextures == 3)
+    stats.sample(0.05f, 3, 1, 2, 0, 1)
+    check(stats.dropped == 1L) { "Slow frame was not counted as dropped" }
+    check(stats.worstMs > 49f && stats.frameTimeMs == 50f)
+    // The window is a ring: old fast frames must be replaced, so the average cannot stay at 120.
+    repeat(8) { stats.sample(0.033f, 9, 4, 6, 2, 2) }
+    check(stats.averageFps < 100f) { "Average FPS ignored the slow frames" }
+    check(stats.peakEntities == 9)
+    stats.reset()
+    check(stats.dropped == 0L && stats.peakDraws == 0)
+}

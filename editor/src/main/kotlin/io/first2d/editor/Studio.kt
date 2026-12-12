@@ -44,6 +44,7 @@ class Studio(val host: Host) : KtxApplicationAdapter {
     var player: Player? = null
         private set
     private var gameHost: GameHost? = null
+    val stats = io.first2d.runtime.Stats()
     private val keys = object : KtxInputAdapter {
         override fun keyDown(keycode: Int): Boolean = shortcut(keycode)
     }
@@ -138,6 +139,8 @@ class Studio(val host: Host) : KtxApplicationAdapter {
         ui.begin()
         shell.draw()
         attempt { ui.finish() }
+        stats.sample(Gdx.graphics.deltaTime, doc.scene.entities.count { it.enabled }, renderer.draws,
+            renderer.sprites, renderer.tiles, resources.textures)
         if (!doc.editing && doc.dirty && System.currentTimeMillis() - lastSave > 12000L) {
             lastSave = System.currentTimeMillis()
             attempt { save() }

@@ -60,6 +60,7 @@ class Player(val data: Project, start: Int, val resources: Resources,
     /** Advances a fixed number of ticks without rendering; used by tests and the profiler. */
     fun advance(ticks: Int) { repeat(ticks) { session.clock.singleStep(session) } }
     fun frame(renderer: SceneRenderer, elapsed: Float, x: Int, y: Int, width: Int, height: Int) {
+        host?.let { if (it is GameHost) it.update(elapsed) }
         session.clock.advance(elapsed, session)
         if (loaded !== session.world) {
             loaded = session.world

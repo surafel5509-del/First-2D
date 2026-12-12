@@ -21,6 +21,9 @@ interface SessionHost {
     fun asset(path: String): String?
     fun playSound(path: String, loop: Boolean, volume: Float): Long
     fun stopSound(id: Long)
+    fun playMusic(path: String, loop: Boolean, volume: Float, fade: Float): Boolean = false
+    /** The mix lives in the project document and may change while playing. */
+    fun setMix(mix: Mix) = Unit
 }
 
 /**
@@ -107,7 +110,7 @@ class Session(private val source: Project, start: Int = source.start,
 
     fun playSound(file: String): Boolean {
         val h = host ?: return false
-        return h.playSound(file, false, source.mix.sfx * source.mix.master) != 0L
+        return h.playSound(file, false, 1f) != 0L
     }
 
     fun changeScene(name: String) {
@@ -118,6 +121,7 @@ class Session(private val source: Project, start: Int = source.start,
     /** Rebuild systems for the current world and attach scripts referenced by it. */
     private fun prepare() {
         val w = world
+        host?.setMix(source.mix)
         for (sound in sounds.values) host?.stopSound(sound)
         sounds.clear(); scripts.clear()
         physics?.close(); physics = null
@@ -134,7 +138,12 @@ class Session(private val source: Project, start: Int = source.start,
         for (e in w.scene.entities) {
             val sound = e.sound ?: continue
             if (sound.file.isEmpty() || !sound.autoPlay) continue
-            val id = host?.playSound(sound.file, sound.loop, sound.volume * source.mix.sfx) ?: 0L
+            if (sound.bus == Bus.MUSIC) {
+                val h = host ?: continue
+                if (h.playMusic(sound.file, sound.loop, sound.volume, sound.fadeIn)) sounds[e.id] = 1L
+                continue
+            }
+            val id = host?.playSound(sound.file, sound.loop, sound.volume) ?: 0L
             if (id != 0L) sounds[e.id] = id
         }
     }

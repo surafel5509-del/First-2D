@@ -21,7 +21,7 @@ class Resources(val root: FileHandle, val report: (String) -> Unit) : Disposable
     private val atlases = HashMap<String, TextureAtlas>()
     private val fonts = HashMap<String, BitmapFont>()
     private val shaders = HashMap<String, ShaderProgram>()
-    private val failed = HashSet<String>()
+    val failed = HashSet<String>()
     private val colors = HashMap<String, Color>()
     val white = TextureRegion(Texture(Gdx.files.classpath("first2d/pixel.png")))
     private val missing = TextureRegion(Texture(Gdx.files.classpath("first2d/missing.png")))

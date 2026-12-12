@@ -1,8 +1,9 @@
 package io.first2d.runtime
 
 import com.badlogic.gdx.Gdx
-import com.badlogic.gdx.audio.Sound
 import com.badlogic.gdx.files.FileHandle
+import io.first2d.engine.Bus
+import io.first2d.engine.Mix
 import io.first2d.project.Validation
 
 /**
@@ -10,8 +11,9 @@ import io.first2d.project.Validation
  * plug in their own roots; nothing in the session touches Gdx.files directly.
  */
 class GameHost(val assets: FileHandle) : SessionHost {
-    private val audio = HashMap<String, Sound>()
-    private val playing = LongArrayCounter()
+    private val audio = Audio(assets, Mix())
+    var errors: Int = 0
+        private set
 
     override fun asset(path: String): String? = try {
         val file = assets.child(Validation.asset(path))
@@ -20,18 +22,24 @@ class GameHost(val assets: FileHandle) : SessionHost {
 
     fun file(path: String): FileHandle = assets.child(Validation.asset(path))
 
-    override fun playSound(path: String, loop: Boolean, volume: Float): Long {
-        if (path.startsWith("http") || path.contains("..")) return 0L
-        val sound = audio.getOrPut(path) {
-            try { Gdx.audio.newSound(assets.child(Validation.asset(path))) }
-            catch (ex: Exception) { Gdx.app.error("First2D", "Audio $path: ${ex.message}"); return 0L }
-        }
-        return sound.play(volume.coerceIn(0f, 1f), 1f, 0f).also { playing.plus() }
+    /** Text lookup for scripts; distinguishes "missing" from "unreadable" for diagnostics. */
+    fun source(path: String): String? {
+        val text = asset(path)
+        if (text == null && path.endsWith(".lua")) errors++
+        return text
     }
 
-    override fun stopSound(id: Long) { audio.values.forEach { it.stop(id) } }
+    override fun playSound(path: String, loop: Boolean, volume: Float): Long =
+        if (audio.play(path, Bus.SFX, volume, loop)) 1L else 0L
 
-    fun dispose() { audio.values.forEach { it.dispose() }; audio.clear() }
+    override fun playMusic(path: String, loop: Boolean, volume: Float, fade: Float): Boolean =
+        audio.play(path, Bus.MUSIC, volume, loop, fade)
 
-    private class LongArrayCounter { fun plus() = Unit }
+    override fun stopSound(id: Long) = audio.stopMusic()
+
+    override fun setMix(mix: Mix) { audio.mix = mix }
+
+    fun update(dt: Float) = audio.update(dt)
+
+    fun dispose() { audio.dispose() }
 }

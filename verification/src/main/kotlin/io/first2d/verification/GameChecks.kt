@@ -12,6 +12,12 @@ import java.io.File
 /** A real project document plus in-memory assets; no GL context is required. */
 class MemoryHost(private val text: Map<String, String>) : SessionHost {
     val sounds = ArrayList<String>()
+    val music = ArrayList<String>()
+    var currentMix: io.first2d.engine.Mix? = null
+    override fun playMusic(path: String, loop: Boolean, volume: Float, fade: Float): Boolean {
+        music.add("$path:$loop:$volume:$fade"); return true
+    }
+    override fun setMix(mix: io.first2d.engine.Mix) { currentMix = mix }
     override fun asset(path: String): String? = text[path]
     override fun playSound(path: String, loop: Boolean, volume: Float): Long {
         require(volume in 0f..1f) { "Volume outside the mix range" }
@@ -57,6 +63,20 @@ fun gameChecks() {
         val checkpoint = session.world[15]!!
         val lockedName = checkpoint.name
         check(lockedName == "Checkpoint")
+    }
+    suite("music routing") {
+        val host = MemoryHost(lua)
+        val projectCopy = Codec.decode(project.let { Codec.encode(it) })
+        projectCopy.mix.master = 0.4f
+        projectCopy.scenes[0].add("Theme").sound = AudioSource("Audio/Jump.wav").apply {
+            bus = Bus.MUSIC; loop = true; autoPlay = true; volume = 0.7f; fadeIn = 2f
+        }
+        val session = Session(projectCopy, 0, host)
+        check(host.music.single() == "Audio/Jump.wav:true:0.7:2.0")
+        check(host.currentMix?.master == 0.4f) { "Session did not push the project mix" }
+        session.changeScene("Summit")
+        session.clock.singleStep(session)
+        check(session.world.scene.name == "Summit" && host.music.size == 1)
     }
     suite("HUD layout") {
         val scene = project.scenes[0]

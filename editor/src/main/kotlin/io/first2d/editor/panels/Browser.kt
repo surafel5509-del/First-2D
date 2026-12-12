@@ -195,8 +195,23 @@ class Browser(val app: Studio) {
         }
     }
     private fun profiler(a: Area) = with(ui) {
+        val stats = app.stats
         val r = app.renderer
-        text("${Gdx.graphics.framesPerSecond} FPS    ${Gdx.graphics.deltaTime * 1000} ms    ${r.sprites} sprites    ${r.culled} culled    ${r.draws} sprite batches    ${app.resources.textures} textures",
-            a.x + 16, a.y + 25, a.w - 32)
+        val rows = listOf(
+            "Rendering" to "${stats.fps.toInt()} FPS   ${"%.1f".format(stats.frameTimeMs)} ms   avg ${stats.averageFps.toInt()}   worst ${"%.1f".format(stats.worstMs)}",
+            "Budget" to "${stats.dropped} frames over budget   heap ${"%.0f".format(stats.heapMb())} MiB",
+            "Scene" to "${doc.scene.entities.count { it.enabled }} objects   ${r.draws} batches   ${r.sprites} sprites   ${r.tiles} tiles   ${r.culled} culled",
+            "Resources" to "${app.resources.textures} textures   ${app.resources.failed.size} failed loads",
+            "Simulation" to if (app.player != null) "playing ${app.player!!.session.world.scene.name}" else "stopped (editing)"
+        )
+        fill(a.x, a.y, a.w, a.h, Ink.PANEL)
+        for ((i, row) in rows.withIndex()) {
+            val y = a.y + 16 + i * 34
+            if (y + 26 > a.bottom) break
+            card(a.x + 12, y, a.w - 24, 26, Ink.CARD)
+            text(row.first, a.x + 21, y + 13, 90, Ink.MUTED, 12, true)
+            text(row.second, a.x + 108, y + 13, a.w - 128, Ink.SOFT, 12)
+        }
+        if (button("refresh-cw", "Reset statistics", a.end - 40, a.y + 6, size = 15)) later { stats.reset() }
     }
 }
