@@ -1,0 +1,10 @@
+<resources>
+    <style name="First2D" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101114</item>
+        <item name="android:colorAccent">#B2F654</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:navigationBarColor">#101114</item>
+        <item name="android:statusBarColor">#101114</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

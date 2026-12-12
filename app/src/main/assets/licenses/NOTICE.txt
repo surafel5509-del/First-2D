@@ -1,0 +1,3 @@
+First2D includes the Kotlin standard library (Copyright JetBrains s.r.o. and Kotlin Programming Language contributors) under Apache License 2.0. The editor uses the Android Open Source Project apksig library (Copyright The Android Open Source Project) under Apache License 2.0. See Apache-2.0.txt.
+
+The bundled Inter fonts are instances of the Inter variable font, licensed under the SIL Open Font License (fonts/OFL.txt). The interface uses rasterized Lucide icons under the ISC/MIT licenses (icons/LICENSE.txt).

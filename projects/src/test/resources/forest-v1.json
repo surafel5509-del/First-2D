@@ -1,0 +1,235 @@
+{
+  "game": {
+    "orientation": "LANDSCAPE",
+    "package": "dev.first2d.forestquest",
+    "icon": "pilot",
+    "title": "Forest Quest"
+  },
+  "images": [],
+  "sounds": [],
+  "format": 1,
+  "name": "Sample",
+  "scenes": [{
+    "backdrop": "GROVE",
+    "objects": [
+      {
+        "transform": {
+          "rotation": 0,
+          "x": 128,
+          "width": 256,
+          "y": 464,
+          "height": 48
+        },
+        "visible": true,
+        "role": "SOLID",
+        "name": "Platform 1",
+        "sprite": {
+          "opacity": 1,
+          "key": "grass"
+        },
+        "id": "34d413af-f678-4379-93e6-428a6b565840",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 0,
+          "x": 384,
+          "width": 160,
+          "y": 384,
+          "height": 48
+        },
+        "visible": true,
+        "role": "SOLID",
+        "name": "Platform 2",
+        "sprite": {
+          "opacity": 1,
+          "key": "grass"
+        },
+        "id": "65e1dd79-535b-41d8-a5e2-5692fd160c54",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 0,
+          "x": 384,
+          "width": 32,
+          "y": 312,
+          "height": 32
+        },
+        "visible": true,
+        "role": "PICKUP",
+        "name": "Gem 1",
+        "sprite": {
+          "opacity": 1,
+          "key": "gem"
+        },
+        "id": "e9bab26e-48c9-4a90-af9f-3168c96087d4",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 0,
+          "x": 608,
+          "width": 160,
+          "y": 304,
+          "height": 48
+        },
+        "visible": true,
+        "role": "SOLID",
+        "name": "Platform 3",
+        "sprite": {
+          "opacity": 1,
+          "key": "grass"
+        },
+        "id": "35596a4b-ca13-4ee8-829b-91acaef9dd8e",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 0,
+          "x": 608,
+          "width": 32,
+          "y": 232,
+          "height": 32
+        },
+        "visible": true,
+        "role": "PICKUP",
+        "name": "Gem 2",
+        "sprite": {
+          "opacity": 1,
+          "key": "gem"
+        },
+        "id": "872673fa-d018-4d65-9b33-9a46a44c26ae",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 0,
+          "x": 848,
+          "width": 224,
+          "y": 384,
+          "height": 48
+        },
+        "visible": true,
+        "role": "SOLID",
+        "name": "Platform 4",
+        "sprite": {
+          "opacity": 1,
+          "key": "grass"
+        },
+        "id": "2ba6cb5e-2307-4f07-ada6-eb94bab91062",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 0,
+          "x": 880,
+          "width": 64,
+          "y": 320,
+          "height": 80
+        },
+        "visible": true,
+        "role": "GOAL",
+        "name": "Exit",
+        "sprite": {
+          "opacity": 1,
+          "key": "flag"
+        },
+        "id": "be8ccb07-fc23-46b0-84cb-4a7d022e438a",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 0,
+          "x": 96,
+          "width": 64,
+          "y": 408,
+          "height": 64
+        },
+        "visible": true,
+        "role": "PLAYER",
+        "name": "Player",
+        "sprite": {
+          "opacity": 1,
+          "key": "pilot_frames"
+        },
+        "id": "18fbd81c-6a95-4a74-8667-2ff0f9f9271b",
+        "layer": "MAIN",
+        "animation": {
+          "default": "IDLE",
+          "columns": 4,
+          "clips": [
+            {
+              "motion": "IDLE",
+              "frames": [
+                0,
+                0,
+                1,
+                1,
+                0,
+                0,
+                1,
+                2
+              ],
+              "name": "Idle",
+              "fps": 5
+            },
+            {
+              "motion": "RUN",
+              "frames": [
+                3,
+                4,
+                5,
+                4
+              ],
+              "name": "Running",
+              "fps": 12
+            },
+            {
+              "motion": "JUMP",
+              "frames": [
+                6,
+                7
+              ],
+              "name": "Jumping",
+              "fps": 5
+            }
+          ],
+          "rows": 2
+        }
+      }
+    ],
+    "name": "Level 1",
+    "id": "3518cee4-ce4b-474c-a6ad-f59c3dc5a53a",
+    "script": [
+      {
+        "condition": "ALWAYS",
+        "action": "LEFT",
+        "event": "LEFT"
+      },
+      {
+        "condition": "ALWAYS",
+        "action": "RIGHT",
+        "event": "RIGHT"
+      },
+      {
+        "condition": "ALWAYS",
+        "action": "JUMP",
+        "event": "JUMP"
+      },
+      {
+        "condition": "ALWAYS",
+        "action": "COLLECT",
+        "event": "PICKUP"
+      },
+      {
+        "condition": "ALL",
+        "action": "NEXT",
+        "event": "EXIT"
+      }
+    ]
+  }],
+  "modified": 1797062763101,
+  "active": "3518cee4-ce4b-474c-a6ad-f59c3dc5a53a",
+  "id": "489e15c9-dffa-4bed-a8a8-c9620eb702a6"
+}
