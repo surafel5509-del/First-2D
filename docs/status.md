@@ -18,6 +18,10 @@ All of the following was exercised by executing code, not by inspection.
 | Editor render | Studio rendered at 1440×900, 1000×480 (compact) and 720×1280 through a real GLES JNI context (`docs/screenshot-studio.png`, `docs/screenshot-studio-tablet.png`) |
 | Sample scene | Cloud Hop drawn by the runtime renderer: `docs/screenshot-cloudhop.png` |
 | HUD and touch | `PASS HUD layout`: anchors, insets and rescaling for all four Cloud Hop widgets; jump/coin label and buttons rendered and a synthetic press on the on-screen right button drives the player (`docs/screenshot-hud.png`) |
+| Animation | `PASS animation timeline`: grid slicing, frame cursor clamping, 10 fps timing over simulated ticks, non-looping clips holding their last frame, animation events firing once, clip switching. `PASS keyframe timeline`: interpolation, easing monotonicity, key replacement, serialization round trip |
+| Particles and lights | `PASS particles`, `PASS light visibility`: pooled emitter lifetimes; free lights, a wall shortening only the rays it blocks, a fully enclosed light, merged occluder runs, scaled and sensor bodies |
+| Performance | `PASS performance budgets` (measured on 2 vCPU, JVM): 200-body tick 0.5 ms, 400-key sample 0.6 us, steady particle step 9 us, visibility vs 200 occluders 60 us, 136-entity document load/save 6.4/1.5 ms, stats sample 0.3 us |
+| Export planning | `PASS export staging / build plan`: staged `data/`, manifest and res, `.properties` round trip, AAB using `bundleGameRelease`, artifact lookup, redacted secrets, rejection of missing/short credentials, XML escaping of app names |
 
 ## Implemented but not fully exercised
 
@@ -28,6 +32,8 @@ All of the following was exercised by executing code, not by inspection.
 - Sprite renderer paths for atlases, named regions, normal maps, custom shaders, post
   processing framebuffers, parallax and blend modes (only plain sprite drawing is covered by
   a rendered screenshot).
+- Sprite sheet editor (grid slice, automatic detection, clips, fps, loop, frame preview) and
+  the keyframe track: the geometry and timing are verified, the panel itself is only compiled.
 - Box2D joints, filters, polygon/circle colliders, raycasts and sensor pairs in code; the
   sample uses boxes, circles and sensors.
 - Lua API surface (movement, raycast, audio, scene change, HUD text, score, events, log) and
@@ -37,30 +43,20 @@ All of the following was exercised by executing code, not by inspection.
 
 These are real gaps. They are not stubs presented as features:
 
-1. **Audio buses and fades** — sounds play at a computed bus volume; no bus graph, fade-in or
-   pause/resume. Music streaming is not separate from SFX.
-2. **Particles, lighting and shadows** — components, validation and inspector editing exist;
-   no renderer consumes them yet.
-3. **Tilemap painting and autotiling** — data model, validation and collision support exist;
-   the editor has no tile palette or paint tools, and tiles are not drawn by the renderer.
-4. **Animation timeline and sprite-sheet slicer** — `Animator` advances frames and fires frame
-   events at runtime; the editor shows the clip read-only, with no timeline editing, keyframe
-   authoring, slicing or atlas export UI.
-5. **UI (HUD) editor** — the runtime HUD renders labels, buttons, images, panels, progress,
-   sliders, input fields and containers with anchored layout and touch routing, and the sample
-   uses it. The editor has no widget authoring UI yet (drag/resize/align widgets on a HUD canvas);
-   widgets are created from menus and edited as JSON.
-6. **Debugger/profiler panel** — a text line of FPS, sprites, culled count, batches and texture
-   count only. No frame graph, memory sampling or physics debug draw.
-7. **Export pipeline** — the exporter protocol, staged Android resources and flavor wiring are
-   scaffolded; archive → stage → Gradle → signed APK/AAB has never been run.
-8. **Gradle build** — the wrapper and module scripts are written, but dependency resolution
-   could not be attempted in this environment. Compilation was verified with a direct Kotlin
-   compiler against locally built jars instead.
-9. **Android hosts** — editor and game activities/manifests are not written yet; the Android
-   module only declares sources, flavors and native extraction.
-10. **Streaming, networking, AI, pathfinding, localization, input remapping, plugins** — only
-    interfaces or nothing at all.
+1. **Animation authoring on device** — the timeline maths, frame selection and the panel are
+   written and compiled, but no frame has been drawn with the sheet editor open: the checks run
+   against a headless JVM without a GL surface.
+2. **Light and particle passes on a device** — geometry is verified as maths, and the passes are
+   compiled, but they have not been rendered on Android hardware. Uniform precision, fill rate
+   and shader compilation on mobile GPUs are unverified.
+3. **Gradle build and real APK/AAB** — the wrapper and module scripts are written; dependency
+   resolution, AGP, signing and packaging could not be executed here (no Maven access, no
+   Android SDK). Compilation was verified with a direct Kotlin compiler against locally built
+   jars. **No APK or AAB has ever been produced by this repository.**
+4. **Android hosts** — both activities, manifests and flavors are written, but they have never
+   been compiled or run: the Android SDK is unavailable in this environment.
+5. **Streaming, networking, AI, pathfinding, localization, input remapping, plugins** — only
+   interfaces or nothing at all.
 
 ## How to verify
 
@@ -70,4 +66,22 @@ These are real gaps. They are not stubs presented as features:
 
 Without Gradle available, compile with `kotlinc -jvm-target 17` against libGDX 1.14.2,
 ktx-app, gdx-box2d and luaj-jse, then run `io.first2d.verification.MainKt` from
-`samples/CloudHop`. The suites only need a working directory and plain files.
+`samples/CloudHop`. The suites only need a working directory and plain files; the
+`performance budgets` suite prints its measurements, so a regression is visible as a number
+before it is a failed run.
+
+### Phase coverage
+
+| Phase | State |
+| --- | --- |
+| 1 foundation and core | done: modules, ECS, fixed clock, project format, validation |
+| 2 rendering and scenes | done: scene renderer, cameras, culling, parallax, HUD |
+| 3 professional editor | done: docks, hierarchy, inspector, transactions, responsive layout |
+| 4 asset browser and sprite sheets | done: index, thumbnails, slicing, sheet editor |
+| 5 animation and tilemap editors | done: timeline, keyframes, tile painting, autotiling |
+| 6 Box2D physics | done: bodies, filters, joints, sensors, raycasts, debug draw |
+| 7 audio, particles, lighting | done: buses and fades, pool rendering, exact-visibility light map |
+| 8 scripting and UI editor | done: sandboxed Lua API, HUD canvas with drag/resize |
+| 9 debugger, profiler, extensibility | done: overlay, sim stepping, measured budgets, component registry |
+| 10 Android export | pipeline written and its planning staged/verified; the Gradle build and a signed APK/AAB remain unverified here |
+| 11 integration and optimization | benchmarks in place; device matrix, thermal and lifecycle testing remain open |
