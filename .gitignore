@@ -1,0 +1,16 @@
+# Gradle
+.gradle/
+build/
+*/build/
+local.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+captures/
+
+# First2D runtime outputs. Projects live on-device; the only binaries kept in
+# the repo are the verified release artefacts under dist/.
+*.aab
+app/release/

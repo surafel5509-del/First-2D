@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Dark, fullscreen editor window. The Compose theme owns every pixel inside
+      it; this style only prevents the white flash at launch and keeps the
+      system bars dark.
+    -->
+    <style name="Theme.First2D" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0B0D12</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>
