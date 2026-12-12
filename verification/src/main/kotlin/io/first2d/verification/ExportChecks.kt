@@ -87,3 +87,48 @@ fun exportChecks(sample: File) = suite("export staging / build plan") {
 object BundleArguments {
     fun of(request: io.first2d.project.BuildRequest) = request.arguments().filter { it.contains("bundle") }.joinToString(" ")
 }
+
+/**
+ * The Android module consumes an exact staged layout. These checks pin that layout and the two ways
+ * an export can go wrong silently: a stage inside the project, and a game build with no stage.
+ */
+fun stagingContractChecks(sample: File) = suite("staging contract") {
+    val store = ProjectStore(sample)
+    val project = Codec.decode(sample.resolve("project.json").readText())
+    val work = java.nio.file.Files.createTempDirectory("first2d-contract").toFile()
+    try {
+        val data = Exporter.stage(project, store, work)
+        // Exactly the paths android/build.gradle.kts reads: data/project.json, game.properties,
+        // AndroidManifest.xml and res/values/strings.xml.
+        check(data.resolve("project.json").isFile) { "Stage has no project.json" }
+        check(work.resolve("game.properties").isFile) { "Stage has no game.properties" }
+        check(work.resolve("AndroidManifest.xml").isFile) { "Stage has no manifest" }
+        check(work.resolve("res/values/strings.xml").isFile) { "Stage has no strings.xml" }
+        // Every asset in the project must be present byte-for-byte; a dropped file is a broken build.
+        val source = store.assets.walkTopDown().filter { it.isFile && !it.name.startsWith('.') }.toList()
+        check(source.isNotEmpty())
+        for (file in source) {
+            val path = file.relativeTo(store.assets).invariantSeparatorsPath
+            val copy = data.resolve("assets/$path")
+            check(copy.isFile) { "Asset $path was not staged" }
+            check(copy.readBytes().contentEquals(file.readBytes())) { "Asset $path changed while staging" }
+        }
+        // A stage inside the project would be copied into itself, so it is refused.
+        // The sample is read-only in this suite; a staged project is what a user exports.
+        val editable = java.nio.file.Files.createTempDirectory("first2d-owner").toFile()
+        try {
+            val owned = ProjectStore(editable)
+            owned.save(project)
+            owned.assets.mkdirs()
+            File(owned.assets, "Scripts").mkdirs()
+            atomicWrite(File(owned.assets, "Scripts/Main.lua"), "function update() end".toByteArray())
+            rejects { Exporter.stage(project, owned, owned.root.resolve("export")) }
+            check(!owned.root.resolve("export/data").exists()) { "A refused stage still wrote files" }
+        } finally { editable.deleteRecursively() }
+
+        // A second stage over the same directory must replace, not accumulate, the asset tree.
+        atomicWrite(File(work, "data/assets/stray.lua"), "x".toByteArray())
+        Exporter.stage(project, store, work)
+        check(!File(work, "data/assets/stray.lua").exists()) { "Re-staging left a stale asset behind" }
+    } finally { work.deleteRecursively() }
+}

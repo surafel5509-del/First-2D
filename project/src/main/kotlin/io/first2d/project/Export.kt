@@ -68,7 +68,12 @@ object Exporter {
 
     fun stage(project: Project, store: ProjectStore, destination: File): File {
         Validation.project(project)
-        val data = destination.resolve("data")
+        // A stage inside the project would be copied into itself on the next export and grow without
+        // bound, so the destination is resolved once and checked before anything is written.
+        val root = store.root.canonicalFile
+        val target = destination.canonicalFile
+        require(!target.startsWith(root)) { "Stage the export outside the project directory" }
+        val data = target.resolve("data")
         data.mkdirs()
         val assets = data.resolve("assets")
         assets.deleteRecursively(); assets.mkdirs()
@@ -76,13 +81,13 @@ object Exporter {
             .filter { it.isFile && !it.name.startsWith('.') }.forEach { file ->
                 val path = file.relativeTo(store.assets).invariantSeparatorsPath
                 Validation.asset(path)
-                val target = assets.resolve(path)
-                target.parentFile.mkdirs()
-                file.copyTo(target, overwrite = true)
+                val copy = assets.resolve(path)
+                copy.parentFile.mkdirs()
+                file.copyTo(copy, overwrite = true)
             }
         atomicWrite(data.resolve("project.json"), Codec.encode(project).toByteArray())
-        atomicWrite(destination.resolve("game.properties"), properties(project.android).toByteArray())
-        manifest(destination, project.android)
+        atomicWrite(target.resolve("game.properties"), properties(project.android).toByteArray())
+        manifest(target, project.android)
         return data
     }
 

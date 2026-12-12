@@ -7,8 +7,13 @@ plugins {
 
 // The export companion writes only validated data and resources into this directory.
 val stage = providers.gradleProperty("first2dStage").map { file(it) }.orNull
+// The game flavor must never fall back to the starter sample: a build that silently shipped the
+// wrong project would look successful. Configuration stays usable for the editor flavor; any game
+// task is failed below when no project was staged.
+val gameStage = stage ?: layout.buildDirectory.dir("first2d/missing-stage").get().asFile
 val game = Properties().apply {
-    if (stage != null) stage.resolve("game.properties").inputStream().use { load(it) }
+    val file = gameStage.resolve("game.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
 }
 val starter = rootProject.file("samples/CloudHop")
 val nativeOutput = layout.buildDirectory.dir("generated/first2d/jniLibs")
@@ -44,7 +49,7 @@ android {
         getByName("main").jniLibs.srcDir(nativeOutput)
         getByName("editor").assets.srcDir(starter)
         getByName("game") {
-            assets.srcDir(stage?.resolve("data") ?: starter)
+            assets.srcDir(stage?.resolve("data") ?: gameStage.resolve("data"))
             // The flavor's own res always ships: it carries the launcher icons, and resources from
             // several res roots are merged by AGP, so a staged values/strings.xml still wins.
             res.srcDir("src/game/res")
@@ -54,6 +59,7 @@ android {
             }
         }
     }
+    // Audio is streamed by the platform player, so it must stay uncompressed inside the archive.
     androidResources { noCompress += listOf("ogg", "wav") }
     // Launcher icons live in the editor flavor's res tree; both flavors need them.
     sourceSets.getByName("main").res.srcDir("src/editor/res")
@@ -86,3 +92,18 @@ for (abi in listOf("armeabi-v7a", "arm64-v8a", "x86_64")) {
     }
 }
 tasks.named("preBuild") { dependsOn(copyNatives) }
+
+// A game build without a staged project would produce an installable app with no content, so it is
+// refused outright rather than assembled wrong. Editor builds are unaffected.
+gradle.taskGraph.whenReady {
+    val gameBuild = allTasks.any { task ->
+        val name = task.name.lowercase()
+        (name.startsWith("assemble") || name.startsWith("bundle")) &&
+            (name.contains("game") || name.endsWith("release") || name.endsWith("debug")) &&
+            !name.contains("editor")
+    }
+    if (gameBuild && stage == null) throw GradleException(
+        "No project staged for the game flavor. Use Export -> Stage Android export in First2D, " +
+            "then build with -Pfirst2dStage=<directory> (BuildRequest.arguments() passes it)."
+    )
+}

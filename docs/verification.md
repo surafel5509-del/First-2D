@@ -9,7 +9,7 @@ shipping path is a red run rather than a slower game.
 ```
 
 It prints one `PASS` line per suite and exits non-zero on the first failure. The run currently
-covers **32 suites**:
+covers **33 suites**:
 
 | # | Suite | What it proves |
 |---|---|---|
@@ -40,11 +40,12 @@ covers **32 suites**:
 | 25 | frame statistics | rolling fps, worst frame, budgeted drops and peaks |
 | 26 | export staging / build plan | stage, manifest, AAB task, artifact lookup, redacted credentials |
 | 27 | performance budgets | measured tick, sampling, particle, visibility, IO and stats costs |
-| 28 | undo budget | UTF-8 byte budget, minimum of one step kept, eviction bound, byte-heavy text |
-| 29 | particle preview | burst size, lifetime expiry, steady state, clear(), disabled and zero-rate emitters, burst cap |
-| 30 | audio mixer | bus gain from the saved mix, live mix changes, persistence, out-of-range rejection |
-| 31 | script editor | buffer/caret invariants, undo and redo, joins, revert, validation, path guards |
-| 32 | engine | fixed clock, ordering, duplicate ids, signal removal during dispatch, input edges |
+| 28 | staging contract | exact staged layout the Android module reads, byte-identical assets, stage-inside-project refused, re-stage replaces stale files |
+| 29 | undo budget | UTF-8 byte budget, minimum of one step kept, eviction bound, byte-heavy text |
+| 30 | particle preview | burst size, lifetime expiry, steady state, clear(), disabled and zero-rate emitters, burst cap |
+| 31 | audio mixer | bus gain from the saved mix, live mix changes, persistence, out-of-range rejection |
+| 32 | script editor | buffer/caret invariants, undo and redo, joins, revert, validation, path guards |
+| 33 | engine | fixed clock, ordering, duplicate ids, signal removal during dispatch, input edges |
 
 ## What a suite may assume
 
