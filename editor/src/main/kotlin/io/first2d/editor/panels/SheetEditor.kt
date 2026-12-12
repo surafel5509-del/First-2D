@@ -185,11 +185,20 @@ class SheetEditor(private val app: Studio) {
             if (over) hint("Key %.2fs".format(key.time) + " — drag to retime, right-click to delete")
             val id = "key${key.hashCode()}"
             if (pointer.pressed && over && pointer.capture.isEmpty()) pointer.capture = id
+            // A drag is one undo entry: begin on press, move inside the open transaction, finish on
+            // release. Calling edit() per mouse-move would flood history with hundreds of steps.
             if (pointer.capture == id && pointer.held) {
                 val next = timeAt(pointer.x)
-                if (next != key.time) app.attempt { doc.edit { key.time = next; item.keys.sortBy { it.time } } }
+                if (next != key.time) app.attempt {
+                    if (!doc.editing) doc.begin()
+                    key.time = next
+                    item.keys.sortBy { it.time }
+                }
             }
-            if (pointer.released && pointer.capture == id) pointer.capture = ""
+            if (pointer.released && pointer.capture == id) {
+                if (doc.editing) app.attempt { doc.finish() }
+                pointer.capture = ""
+            }
             if (over && pointer.context && pointer.released) later { app.attempt { doc.edit { item.keys.remove(key) } } }
         }
         if (editable) {

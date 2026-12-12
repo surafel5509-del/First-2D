@@ -131,14 +131,19 @@ class ScenePanel(private val app: Studio) {
             text("PLAYING", a.x + 22, a.bottom - 26, 62, Ink.GREEN, 11, true)
         }
         val x = a.x + 92
+        // On mobile the editor only redraws on demand, so every one of these must ask for a frame
+        // or the viewport would keep showing the paused image.
         if (button(if (game.paused) "play" else "pause", if (game.paused) "Resume" else "Pause", x, a.bottom - 39, size = 15)) later {
             game.paused = !game.paused
+            Gdx.graphics.requestRendering()
         }
         if (button("step-forward", "Advance one tick", x + 34, a.bottom - 39, size = 15)) later {
             game.step()
+            Gdx.graphics.requestRendering()
         }
         if (button("fast-forward", "Advance one second", x + 68, a.bottom - 39, size = 15)) later {
             game.paused = true; game.advance(60)
+            Gdx.graphics.requestRendering()
         }
         val session = game.session
         val ticks = session.clock.ticks
