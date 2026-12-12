@@ -6,7 +6,10 @@ import io.first2d.project.Validation
 
 /** Transactions snapshot data, not GL objects. Drag updates share one transaction. */
 class Document(initial: Project) {
-    private data class Snapshot(val data: String, val scene: Int, val ids: List<Int>)
+    private data class Snapshot(val data: String, val scene: Int, val ids: List<Int>) {
+        /** UTF-8 size, not character count: the history budget is about memory, and they differ. */
+        val bytes: Int by lazy { data.toByteArray().size }
+    }
     private val undo = ArrayDeque<Snapshot>()
     private val redo = ArrayDeque<Snapshot>()
     private var transaction: Snapshot? = null
@@ -72,7 +75,7 @@ class Document(initial: Project) {
             require(after.toByteArray().size <= Codec.MAX_DOCUMENT_BYTES) { "Document too large" }
             if (before.data != after) {
                 undo.addLast(before)
-                while (undo.size > 1 && (undo.size > 64 || undo.sumOf { it.data.length } > 8_000_000)) undo.removeFirst()
+                while (undo.size > 1 && (undo.size > 64 || undo.sumOf { it.bytes } > MAX_HISTORY_BYTES)) undo.removeFirst()
                 redo.clear()
                 changed()
             }
@@ -133,4 +136,10 @@ class Document(initial: Project) {
         selected.clear()
     }
     fun group(name: String) = edit { for (id in selected) world[id]?.group = name }
+
+    companion object {
+        /** Undo holds at most this much encoded project text, measured in UTF-8 bytes. */
+        const val MAX_HISTORY_BYTES = 8_000_000
+        const val MAX_HISTORY_STEPS = 64
+    }
 }

@@ -8,6 +8,7 @@ fun main() {
     documentChecks()
     extensionChecks()
     gameChecks()
+    undoBudgetChecks()
     particlePreviewChecks()
     mixerChecks()
     scriptEditorChecks(sampleRoot())

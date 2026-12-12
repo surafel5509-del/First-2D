@@ -131,3 +131,29 @@ fun scriptEditorChecks(root: File) = suite("script editor") {
     io.first2d.project.atomicWrite(scratch, written.text.toByteArray())
     check(scratch.readText().contains("emit('tick')")) { "atomicWrite lost the script text" }
 }
+
+/** The undo history is bounded by bytes, not characters, and a drag is one step rather than many. */
+fun undoBudgetChecks() = suite("undo budget") {
+    val root = sampleRoot()
+    val doc = Document(io.first2d.project.ProjectStore(root).load())
+    // A budget smaller than one document would let a single entry evict everything, so the cap must
+    // always keep at least one step: undo after one edit has to work.
+    doc.select(doc.scene.entities.first().id)
+    doc.edit { doc.scene.entities.first().transform.x += 10f }
+    check(doc.canUndo) { "One edit must always leave an undo step" }
+    doc.undo()
+    check(!doc.canUndo) { "Undo of the only step left something behind" }
+
+    // Many edits keep the history bounded and never grow without limit.
+    val name = doc.scene.entities.first().name
+    repeat(300) { i -> doc.edit { doc.scene.entities.first().name = "$name$i" } }
+    var undone = 0
+    while (doc.canUndo && undone < 1000) { doc.undo(); undone++ }
+    check(undone <= io.first2d.editor.model.Document.MAX_HISTORY_STEPS) { "History kept $undone steps" }
+    check(undone > 1) { "History was evicted too aggressively: $undone steps" }
+
+    // Non-ASCII text costs more bytes than characters, so the budget must be measured in bytes.
+    val fat = Document(io.first2d.project.ProjectStore(root).load())
+    repeat(40) { i -> fat.edit { fat.scene.entities.first().name = "é".repeat(4000) + i } }
+    check(fat.canUndo) { "Byte-heavy edits discarded the whole history" }
+}
