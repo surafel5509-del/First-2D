@@ -50,8 +50,9 @@ class ScenePanel(private val app: Studio) {
                 val fit = max(1060f / width, 602f / height)
                 view.units = fit / state.zoom
             }
-            // Edit mode has no simulation, so there is no live particle pool to draw.
-            app.renderer.render(doc.world, view)
+            // Emitters are simulated in edit mode too, so a particle change is visible as it is made.
+            previewParticles(Gdx.graphics.deltaTime)
+            app.renderer.render(doc.world, view, pool)
         }
         beginBatch()
         clip(bounds)
@@ -72,6 +73,29 @@ class ScenePanel(private val app: Studio) {
             if (game != null) playbar(a)
         }
         clip(null)
+    }
+    /**
+     * Live VFX preview. Every visible emitter runs off one pool in edit mode, stepped with a clamped
+     * delta so a stalled frame does not blow a burst across the screen. The pool is reset when the
+     * entity set changes, otherwise removing an emitter would leave its particles until they expire.
+     */
+    private val pool = io.first2d.systems.Particles()
+    private var emitters = -1
+    var previewVfx = true
+    fun previewParticles(dt: Float) {
+        val live = doc.world.drawOrder.count { it.enabled && it.emitter != null }
+        if (!previewVfx || live == 0) {
+            if (emitters != 0) { emitters = 0; pool.clear() }
+            return
+        }
+        if (live != emitters) { emitters = live; pool.clear() }
+        val step = dt.coerceIn(1f / 240f, 1f / 20f)
+        for (e in doc.world.drawOrder) {
+            val spec = e.emitter ?: continue
+            if (!e.enabled) continue
+            pool.emit(e.id, e.transform.x, e.transform.y, spec, step)
+        }
+        pool.step(step) { id -> doc.world[id]?.emitter }
     }
     private fun header(a: Area, bar: Int) = with(ui) {
         val y = a.y + bar / 2

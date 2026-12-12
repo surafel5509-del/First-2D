@@ -26,7 +26,7 @@ versioned project format. This repository is under active construction; see
 - [`docs/architecture.md`](docs/architecture.md) — layers, ownership, threading, format.
 - [`docs/dependencies.md`](docs/dependencies.md) — verified versions and why they were chosen.
 - [`docs/status.md`](docs/status.md) — implemented features, known gaps, how to verify.
-- [`docs/verification.md`](docs/verification.md) — all 30 executable suites and what each proves.
+- [`docs/verification.md`](docs/verification.md) — all 31 executable suites and what each proves.
 
 ## Quick start
 
@@ -38,6 +38,9 @@ versioned project format. This repository is under active construction; see
 
 An Android SDK with build-tools 36 is required for `:android:assembleEditorDebug`
 and for exported APK/AAB builds.
+
+Emitters simulate in the viewport while you edit them, so rate, life, spread, gravity and the two
+colour stops are judged by eye rather than by number. The preview uses the runtime particle pool.
 
 ## Scripting at a glance
 

@@ -145,3 +145,46 @@ fun visibilityChecks() = suite("light visibility") {
     check(e == 8) { "Two rectangles must produce eight segments, got $e" }
     check(edges[0] == 0f && edges[2] == 32f && edges[1] == 0f) { "First segment must be the bottom edge" }
 }
+
+/**
+ * The editor previews emitters with the same pool the game uses, so the preview must not drift from
+ * the runtime: same burst count, same lifetime, same steady state, and a clear() that really empties.
+ */
+fun particlePreviewChecks() = suite("particle preview") {
+    fun emitter() = Emitter().apply {
+        burst = 8; rate = 20f; life = .5f; speed = 60f; spread = 90f; gravity = -40f
+        startSize = 12f; endSize = 3f
+    }
+    // A burst emits exactly what it was asked for and none of it outlives its lifetime.
+    val pool = io.first2d.systems.Particles(7)
+    pool.burst(1, 0f, 0f, emitter())
+    check(pool.live == 8) { "Burst emitted ${pool.live}, expected 8" }
+    repeat(20) { pool.step(.05f) { null } }
+    check(pool.live == 0) { "Particles outlived their life: ${pool.live} still alive" }
+
+    // Steady emission converges instead of growing without bound: rate * life is the ceiling.
+    val steady = io.first2d.systems.Particles(11)
+    val spec = emitter().apply { burst = 0; rate = 40f; life = 1f }
+    repeat(240) { steady.step(.05f) { id -> if (id == 2) spec else null }.also { steady.emit(2, 0f, 0f, spec, .05f) } }
+    check(steady.live in 30..90) { "Steady state was ${steady.live}, expected about 40" }
+    check(steady.live <= 4096) { "The pool grew unbounded: ${steady.live}" }
+
+    // Removing the emitter from the scene clears the preview rather than leaving orphan particles.
+    steady.clear()
+    check(steady.live == 0) { "clear() left ${steady.live} particles" }
+    repeat(10) { steady.step(.05f) { null } }
+    check(steady.live == 0) { "A cleared pool emitted on its own" }
+
+    // A disabled emitter emits nothing, which is what the editor checks before calling emit.
+    val off = io.first2d.systems.Particles(3)
+    repeat(20) { off.emit(9, 0f, 0f, spec, .05f, active = false) }
+    check(off.live == 0) { "A disabled emitter produced ${off.live} particles" }
+
+    // A zero-rate emitter is silent; a huge burst is clamped rather than allowed to allocate wildly.
+    val silent = io.first2d.systems.Particles(5)
+    silent.emit(4, 0f, 0f, emitter().apply { burst = 0; rate = 0f }, 1f)
+    check(silent.live == 0) { "Rate zero emitted ${silent.live}" }
+    val clamped = io.first2d.systems.Particles(1)
+    clamped.burst(6, 0f, 0f, emitter().apply { burst = 99_999 })
+    check(clamped.live == 4096) { "An outsized burst produced ${clamped.live}, expected the 4096 cap" }
+}
