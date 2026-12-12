@@ -9,6 +9,7 @@ fun main() {
     extensionChecks()
     gameChecks()
     saveChecks()
+    prefabChecks()
     scriptSaveChecks()
     assetChecks(sampleRoot())
     animationChecks(sampleRoot())

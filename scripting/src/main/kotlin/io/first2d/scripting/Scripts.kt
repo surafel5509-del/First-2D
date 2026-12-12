@@ -150,7 +150,11 @@ class Scripts(private val host: ScriptHost) {
         g.set("scene", one { api.scene(it.checkjstring()); Unit })
         g.set("text", two { a, b -> api.text(a.toint(), b.tojstring()); Unit })
         g.set("score", two { a, b -> api.score(a.toint(), b.tofloat()); Unit })
-        g.set("spawn", one { api.spawn(it.toint()); Unit })
+        // spawn(prefabName, x, y) returns the new entity id, or zero when it does not exist.
+        g.set("spawn", varargs { args ->
+            if (args.narg() < 3) LuaValue.valueOf(0)
+            else LuaValue.valueOf(api.spawn(args.arg(1).checkjstring(), args.arg(2).tofloat(), args.arg(3).tofloat()))
+        })
         g.set("emit", one { api.event(it.checkjstring()); Unit })
         g.set("after", one { delay -> LuaValue.valueOf(0.0) })
         g.set("random", two { a, b ->
@@ -165,6 +169,10 @@ class Scripts(private val host: ScriptHost) {
     private fun one(body: (LuaValue) -> Any) = object : OneArgFunction() {
         override fun call(a: LuaValue): LuaValue = conv(body(a))
     }
+    private fun varargs(body: (Varargs) -> Any) = object : VarArgFunction() {
+        override fun invoke(args: Varargs): LuaValue = conv(body(args))
+    }
+
     private fun two(body: (LuaValue, LuaValue) -> Any) = object : TwoArgFunction() {
         override fun call(a: LuaValue, b: LuaValue): LuaValue = conv(body(a, b))
     }

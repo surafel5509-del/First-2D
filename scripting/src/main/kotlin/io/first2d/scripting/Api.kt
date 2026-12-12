@@ -27,7 +27,8 @@ interface ScriptApi {
     fun scene(name: String)
     fun event(name: String, value: String = "")
     fun text(id: Int, value: String)
-    fun spawn(scene: Int)
+    /** Creates a prefab copy at (x, y); returns its id or zero when the prefab is unknown. */
+    fun spawn(name: String, x: Float, y: Float): Int
     fun score(id: Int, value: Float)
     fun log(message: String)
     /** Persistent progress. Values are primitives only and keys are checked by the save layer. */
@@ -68,7 +69,7 @@ abstract class BaseScriptApi(protected val project: Project, protected val world
     override fun text(id: Int, value: String) {
         world[id]?.widget?.text = value.take(200)
     }
-    override fun spawn(scene: Int) = Unit
+    override fun spawn(name: String, x: Float, y: Float) = 0
     override fun score(id: Int, value: Float) {
         world[id]?.widget?.value = value.coerceIn(0f, 1f)
     }

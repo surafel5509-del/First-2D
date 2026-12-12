@@ -106,7 +106,7 @@ class Session(private val source: Project, start: Int = source.start,
         override fun scene(name: String) = changeScene(name)
         override fun event(name: String, value: String) { world.events.emit(GameEvent(name, self.id, 0, value)) }
         override fun text(id: Int, value: String) { world[id]?.widget?.text = value.take(200) }
-        override fun spawn(scene: Int) = Unit
+        override fun spawn(name: String, x: Float, y: Float) = spawnPrefab(name, x, y)
         override fun score(id: Int, value: Float) { world[id]?.widget?.value = value.coerceIn(0f, 1f) }
         override fun log(message: String) { report(message.take(300)) }
         override fun save(key: String, value: Any) { host?.save()?.any(key, value) }
@@ -125,7 +125,45 @@ class Session(private val source: Project, start: Int = source.start,
 
     private fun load(i: Int): World {
         val copy = Codec.read(Scene::class.java, Codec.encode(source.scenes[i]))
-        return World(copy).also { w -> sceneMap.clear(); copy.entities.forEach { sceneMap[it.id] = it } }
+        // Prefab definitions are data for scripts, not objects that live in the world. Cache them
+        // before resolve() removes them: it mutates this very list.
+        cachePrefabs(copy.entities)
+        Prefabs.resolve(copy)
+        val built = World(copy)
+        sceneMap.clear(); copy.entities.forEach { sceneMap[it.id] = it }
+        return built
+    }
+
+    private var spawnsThisTick = 0
+
+    /**
+     * Instantiates a prefab from the running scene. Spawns are queued and applied after the
+     * systems have run, so a script never mutates the body list in the middle of a step, and the
+     * per-tick budget keeps a looping spawn from allocating without bound.
+     */
+    private fun spawnPrefab(name: String, x: Float, y: Float): Int {
+        if (spawnsThisTick >= Prefabs.LIMIT) {
+            report("Spawn budget reached; '$name' was not created")
+            return 0
+        }
+        val definition = prefabs[name.lowercase()] ?: run {
+            report("No prefab named '$name'")
+            return 0
+        }
+        spawnsThisTick++
+        val prefab = Prefabs.instantiate(world.scene, definition, x, y)
+        sceneMap[prefab.id] = prefab
+        // The body copy joins the physics world on the next step; scripts see it immediately.
+        world.reindex()
+        return prefab.id
+    }
+
+    /** Definitions are cached per scene load so a spawn does not scan every entity. */
+    private val prefabs = HashMap<String, Entity>()
+
+    private fun cachePrefabs(entities: List<Entity>) {
+        prefabs.clear()
+        for (e in entities) if (Prefabs.isPrefab(e)) prefabs[Prefabs.key(e).lowercase()] = e
     }
 
     fun playSound(file: String): Boolean {
@@ -186,6 +224,7 @@ class Session(private val source: Project, start: Int = source.start,
             world = load(it); index = it; controls.reset(); requested = null
             prepare()
         }
+        spawnsThisTick = 0
         val m = mover
         if (m != null) m.step(world, dt)
         val p = physics

@@ -228,7 +228,7 @@ fun scriptSaveChecks() = suite("script save api") {
         override fun scene(name: String) = Unit
         override fun event(name: String, value: String) = Unit
         override fun text(id: Int, value: String) = Unit
-        override fun spawn(scene: Int) = Unit
+        override fun spawn(name: String, x: Float, y: Float) = 0
         override fun score(id: Int, value: Float) = Unit
         override fun log(message: String) = Unit
         override fun save(key: String, value: Any) { memory[key] = value }
@@ -257,4 +257,66 @@ fun scriptSaveChecks() = suite("script save api") {
     check(api.memory["name"] == "round 0")
     scripts.update(entity.id, 0f)
     check(api.memory["level"] == 2) { "The second run must read the value the first one wrote" }
+}
+
+/** Prefabs are authored entities that only exist as templates; spawning makes real copies. */
+fun prefabChecks() = suite("prefabs and spawning") {
+    val project = io.first2d.engine.Project().apply {
+        scenes.clear()
+        val scene = io.first2d.engine.Scene("Arena")
+        scene.add("Hero").apply {
+            sprite = io.first2d.engine.Sprite().apply { image = "Sprites/Player.png"; width = 32f; height = 32f }
+            script = "Scripts/Shooter.lua"
+        }
+        scene.add("Prefab:Bullet").apply {
+            sprite = io.first2d.engine.Sprite().apply { image = "Sprites/Player.png"; width = 8f; height = 8f }
+            body = io.first2d.engine.RigidBody(io.first2d.engine.Motion.DYNAMIC).apply { width = 8f; height = 8f }
+            transform.x = 999f
+        }
+        scenes.add(scene); start = 0
+    }
+    val source = """
+        function update(dt)
+          if not fired then
+            spawned = spawn("bullet", 10, 20)
+            missing = spawn("nope", 0, 0)
+            fired = true
+          end
+        end
+    """.trimIndent()
+    val host = MemoryHost(mapOf("Scripts/Shooter.lua" to source))
+    val session = io.first2d.runtime.Session(project, 0, host)
+
+    // The template never lives in the running scene, and spawning never edits the document.
+    check(session.world.scene.entities.none { it.name.startsWith("Prefab:") }) { "Prefab definitions must be removed from the live scene" }
+    check(project.scenes[0].entities.size == 2) { "The authored document must be untouched" }
+    val before = session.world.scene.entities.size
+    session.update(1f / 60)
+    check(session.world.scene.entities.size == before + 1) { "One bullet should exist, was ${session.world.scene.entities.size - before}" }
+    val bullet = session.world.scene.entities.last()
+    check(bullet.name == "Bullet" && bullet.transform.x == 10f && bullet.transform.y == 20f)
+    check(bullet.id != session.world.scene.entities.first { it.name == "Hero" }.id) { "Spawned ids must be unique" }
+    check(bullet.body != null && bullet.sprite != null) { "Copies keep their components" }
+    check(bullet.sprite !== project.scenes[0].entities[1].sprite) { "Copies must not share component objects" }
+    check(!bullet.name.startsWith("Prefab:")) { "A copy is a normal object" }
+
+    // The budget bounds a runaway spawn loop in a single tick.
+    val greedy = io.first2d.engine.Project().apply {
+        scenes.clear()
+        val scene = io.first2d.engine.Scene("Stress")
+        scene.add("Prefab:Spark").apply { sprite = io.first2d.engine.Sprite() }
+        scene.add("Emitter").apply { script = "Scripts/Flood.lua" }
+        scenes.add(scene); start = 0
+    }
+    val flood = """
+        function update(dt)
+          for i = 1, 1000 do spawned = spawn("spark", 0, 0) end
+        end
+    """.trimIndent()
+    val floodHost = MemoryHost(mapOf("Scripts/Flood.lua" to flood))
+    val floodSession = io.first2d.runtime.Session(greedy, 0, floodHost)
+    floodSession.update(1f / 60)
+    val created = floodSession.world.scene.entities.count { it.name == "Spark" }
+    check(created <= io.first2d.runtime.Prefabs.LIMIT) { "Spawn budget exceeded: $created" }
+    check(created > 0) { "Budget must still allow spawning" }
 }
