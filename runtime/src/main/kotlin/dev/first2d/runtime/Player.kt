@@ -42,6 +42,7 @@ class Player(project: Project, output: AudioOutput, private val editor: Boolean,
             }
             if (!terrainDrawn && !renderer.terrain(s, camera, game.scene.tiles, debugger?.outlineTiles == true)) missing = true
             game.particles.draw(s, camera)
+            renderer.lighting(s, camera, game.scene)
         }
         val pad = if (compact) 14f else 20f
         val box = Box(pad, pad, 114f, 44f)

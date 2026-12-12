@@ -1,10 +1,15 @@
 package dev.first2d.engine.render
 
 import dev.first2d.engine.core.Box
+import dev.first2d.engine.core.Point
 
 enum class Weight(val value: Int) { NORMAL(480), MEDIUM(650), BOLD(750) }
 enum class Align { LEFT, CENTER, RIGHT }
 enum class Fit { STRETCH, CONTAIN, COVER }
+
+data class LightStamp(val center: Point, val radius: Float, val color: Int, val intensity: Float) {
+    init { require(radius > 0f && radius.isFinite() && intensity in 0f..1f) }
+}
 
 /** Platform boundary. All coordinates are logical units; colors are packed sRGB ARGB. */
 interface Surface {
@@ -22,6 +27,9 @@ interface Surface {
 
     fun imageBounds(key: String): Box?
     fun blit(key: String, source: Box, dest: Box, opacity: Float, tint: Int?, smooth: Boolean)
+
+    /** Composite a scene-wide darkness layer and colored, soft-edged point lights over the scene. */
+    fun lightOverlay(area: Box, ambient: Float, lights: List<LightStamp>) = Unit
 }
 
 inline fun Surface.clipped(box: Box, radius: Float = 0f, draw: () -> Unit) {

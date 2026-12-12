@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.*
 import android.util.LruCache
 import dev.first2d.engine.core.Box
+import dev.first2d.engine.render.LightStamp
+import android.graphics.PorterDuffXfermode
 import dev.first2d.engine.render.Align
 import dev.first2d.engine.render.Surface
 import dev.first2d.engine.render.Weight
@@ -83,6 +85,32 @@ internal class AndroidSurface(private val context: Context) : Surface {
         }
         letters.color = color
         canvas.drawText(text, x, cy - (letters.ascent() + letters.descent()) / 2, letters)
+    }
+
+    override fun lightOverlay(area: Box, ambient: Float, lights: List<LightStamp>) {
+        if (ambient >= 1f && lights.isEmpty()) return
+        val save = canvas.saveLayer(area.x, area.y, area.right, area.bottom, null)
+        try {
+            val shade = ((1f - ambient.coerceIn(0f, 1f)) * 255).roundToInt()
+            shape.shader = null
+            shape.xfermode = null
+            shape.color = Color.argb(shade, 0, 0, 0)
+            shape.style = Paint.Style.FILL
+            canvas.drawRect(area.x, area.y, area.right, area.bottom, shape)
+            for (light in lights) {
+                val alpha = (light.intensity * 255).roundToInt().coerceIn(0, 255)
+                val center = (light.color and 0x00ffffff) or (alpha shl 24)
+                shape.color = Color.WHITE
+                shape.shader = RadialGradient(light.center.x, light.center.y, light.radius,
+                    intArrayOf(center, center and 0x00ffffff), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+                shape.xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
+                canvas.drawCircle(light.center.x, light.center.y, light.radius, shape)
+            }
+        } finally {
+            shape.shader = null
+            shape.xfermode = null
+            canvas.restoreToCount(save)
+        }
     }
 
     override fun imageBounds(key: String) = images.get(key)?.let { Box(0f, 0f, it.width.toFloat(), it.height.toFloat()) }

@@ -41,6 +41,13 @@ object ProjectJson {
         put("scenes", project.scenes.array { scene ->
             put("id", scene.id); put("name", scene.name)
             put("backdrop", scene.backdrop.name)
+            if (scene.ambientLight < 1f || scene.lights.isNotEmpty()) {
+                put("ambient", scene.ambientLight.toDouble())
+                put("lights", scene.lights.array { light ->
+                    put("x", light.x.toDouble()); put("y", light.y.toDouble()); put("radius", light.radius.toDouble())
+                    put("color", light.color); put("intensity", light.intensity.toDouble())
+                })
+            }
             val world = scene.world
             put("world", JSONObject().apply {
                 put("width", world.width); put("height", world.height); put("follow", world.follow)
@@ -79,6 +86,11 @@ object ProjectJson {
             },
             scenes = objects("scenes") {
                 Scene(id = getString("id"), name = getString("name"), backdrop = Backdrop.valueOf(getString("backdrop")),
+                    ambientLight = optDouble("ambient", 1.0).toFloat(),
+                    lights = if (!has("lights")) emptyList() else objects("lights") {
+                        PointLight(getDouble("x").toFloat(), getDouble("y").toFloat(), getDouble("radius").toFloat(),
+                            getInt("color"), getDouble("intensity").toFloat())
+                    },
                     tiles = optJSONArray("terrain")?.let(TerrainJson::decode) ?: dev.first2d.engine.tile.TileMap(),
                     world = optJSONObject("world")?.let {
                         World(it.getInt("width"), it.getInt("height"), it.getBoolean("follow"),

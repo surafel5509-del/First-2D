@@ -93,6 +93,12 @@ object Starfall {
                 Signal(Event.AFTER, Condition.MORE, Command.MESSAGE, "Find the four shards", millis = 1450),
                 Signal(Event.ENTER, Condition.ALWAYS, Command.HIDE, gate.id, switch.id),
                 Signal(Event.ENTER, Condition.ALWAYS, Command.MESSAGE, "Vault gate open", switch.id),
+            ), ambientLight = .48f, lights = listOf(
+                PointLight(192f, 156f, 188f, 0xffffcb82.toInt(), .9f),
+                PointLight(544f, 566f, 196f, 0xff81c7ff.toInt(), .85f),
+                PointLight(882f, 148f, 192f, 0xffffd38a.toInt(), .9f),
+                PointLight(1148f, 568f, 196f, 0xff8bcfff.toInt(), .9f),
+                PointLight(1162f, 242f, 232f, 0xfff4a748.toInt(), .7f),
             ))
     }
 }

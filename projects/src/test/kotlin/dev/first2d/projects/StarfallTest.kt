@@ -34,6 +34,8 @@ class StarfallTest {
         assertTrue(checkpoint)
         assertEquals(1, game.index, "Blocked at $furthest, now ${position()}, ${game.score}/${game.total}, ${game.respawns} falls")
         assertTrue(game.scene.world.topDown)
+        assertEquals(.48f, game.scene.ambientLight)
+        assertEquals(5, game.scene.lights.size)
         fun go(x: Int, y: Int) {
             for (i in 0..240) {
                 if (game.status == Game.Status.COMPLETE) return

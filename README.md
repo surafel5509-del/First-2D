@@ -9,7 +9,7 @@
 ## What it can do
 
 - **Projects and scenes:** create from templates, open, duplicate, rename, search, sort, delete, autosave, edit multiple scenes, and make portable ZIP backups. Restore a backup as an independent project. Five built-in starters include the editable, two-scene **Starfall Ridge** showcase.
-- **Worlds and cameras:** worlds up to 15,360 × 8,640 authoring units, following or fixed camera, culling, parallax layers, editable movement/gravity/jump settings, and independent world geometry per scene.
+- **Worlds and cameras:** worlds up to 15,360 × 8,640 authoring units, following or fixed camera, culling, parallax layers, editable movement/gravity/jump settings, and independent world geometry per scene. Scene rendering now supports ambient dimming and soft colored point lights; authoring controls, occlusion shadows and light animation are not yet provided.
 - **Editor:** landscape, touch-first hierarchy and inspector, selection, move/rotate/scale, panning, pinch zoom, grid/snap, undo/redo, scene framing, and compact-screen layouts.
 - **Art and tiles:** PNG/JPEG/WebP imports, sprite sheets and animation clips, reusable prefabs, sparse terrain painting/fill/erase, tile collision, layers, and image/audio libraries. Included art and audio assets are original to this project.
 - **Simulation:** fixed-step game loop, platform and top-down controllers, keyboard/touch controls, collision and tile maps, moving ledges, springs, checkpoints, hazards, particles, and audio cues. The engine now also exposes a deterministic rigid-body physics API with circle/box collision, static/kinematic/dynamic bodies, materials, impulses and force integration.

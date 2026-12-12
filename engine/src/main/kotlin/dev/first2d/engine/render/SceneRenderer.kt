@@ -25,6 +25,14 @@ class SceneRenderer(internal val resolveImage: (String) -> String?) {
         s.image(key, dest, source = Box(src.x + offsetX, src.y + offsetY, src.w - dx, src.h - dy))
     }
 
+    fun lighting(s: Surface, camera: Camera2D, scene: Scene) {
+        if (scene.ambientLight >= 1f && scene.lights.isEmpty()) return
+        val stamps = scene.lights.asSequence().filter { it.intensity > 0f }
+            .map { LightStamp(camera.screen(dev.first2d.engine.core.Point(it.x, it.y)), it.radius * camera.scale, it.color, it.intensity) }
+            .toList()
+        s.lightOverlay(camera.screen(scene.world.bounds), scene.ambientLight, stamps)
+    }
+
     fun drawObject(s: Surface, camera: Camera2D, obj: GameObject, seconds: Double = 0.0, motion: Motion? = null): Boolean {
         if (!obj.visible || !camera.sees(obj.transform)) return true
         val bounds = camera.screen(obj.transform.bounds)

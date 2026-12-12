@@ -2,7 +2,7 @@
 
 ## Current upgrade verification
 
-- The shared JVM suite passes **86 tests** across the engine, projects, editor and exporter. This includes 31 engine tests for movement, collisions, rigid-body contacts, visual links, timed signals and object interactions; project serialization/migration and starter playthroughs; editor history, backups, prefabs, debugger and signal authoring; and standalone packaging/validation.
+- The shared JVM suite passes **87 tests** across the engine, projects, editor and exporter. This includes 32 engine tests for movement, collisions, rigid-body contacts, point-light validation, visual links, timed signals and object interactions; project serialization/migration and starter playthroughs; editor history, backups, prefabs, debugger and signal authoring; and standalone packaging/validation.
 - `projects/src/test/resources/forest-v1.json` is the actual format-1 project document embedded in the previous Forest Quest APK. Migration is tested through the project store and round-tripped through current format 2. Merely opening old JSON does not rewrite it.
 - Editable Starfall Ridge is JSON-round-tripped and played through both scenes using only input. Its vault gate is a real collider operated by an authored trigger signal. The signal tests include platformer and top-down physics, timers, hidden trigger zones, delete/undo and compact-screen authoring.
 - The direct Android source compile (`$F2/android fast`) passed after signal authoring and validation changes. It uses Kotlin 2.1.21, Java 17 runtime and Android API 35 stubs, but is **not** a Gradle build or Android runtime test.
