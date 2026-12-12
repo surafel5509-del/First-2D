@@ -44,7 +44,8 @@ jobs:
           for path in glob.glob('player/build/outputs/apk/release/*.apk'):
               with zipfile.ZipFile(path) as apk:
                   icons = [name for name in apk.namelist() if 'game_icon' in name]
-              summary.append(f'- Player APK icon entries: {icons or "NONE"}')
+                  resources = [name for name in apk.namelist() if name.startswith('res/')]
+              summary.append(f'- Player APK icon entries: {icons or "NONE"}; resource entries: {resources[:35]}')
           text = chr(10).join(summary) if len(summary) > 1 else 'No JUnit failure XML found; inspect Gradle compilation/configuration output.'
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
               f.write(text + chr(10))
