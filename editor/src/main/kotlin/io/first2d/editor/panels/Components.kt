@@ -37,12 +37,75 @@ internal fun Inspector.components(e: Entity) {
             gap()
         }
     }
-    e.body?.let { if (section("Rigid body", "box", Ink.GOLD) { e.body = null; e.joint = null }) data("Physics", it) { e.body = it } }
-    e.animation?.let { if (section("Animation", "film", Ink.VIOLET) { e.animation = null }) data("Animation", it) { e.animation = it } }
+    e.body?.let { b ->
+        if (section("Rigid body", "box", Ink.GOLD) { e.body = null; e.joint = null }) {
+            choice("Motion", b.motion, Motion.entries) { b.motion = it }
+            choice("Collider", b.collider, Collider.entries) { b.collider = it }
+            pair("Size", b.width, b.height, "WH") { w, h -> b.width = w; b.height = h }
+            number("Density", b.density) { b.density = it }
+            number("Friction", b.friction) { b.friction = it }
+            number("Restitution", b.restitution) { b.restitution = it }
+            number("Gravity scale", b.gravityScale) { b.gravityScale = it }
+            toggle("Sensor", b.sensor) { b.sensor = it }
+            toggle("Lock rotation", b.lockRotation) { b.lockRotation = it }
+            field("Category", b.category.toString()) { b.category = it.toIntOrNull() ?: b.category }
+            field("Mask", b.mask.toString()) { b.mask = it.toIntOrNull() ?: b.mask }
+            gap()
+        }
+    }
+    e.sprite?.let { sp ->
+        if (section("Sprite", "image", Ink.BLUE) { e.sprite = null }) {
+            asset("Image", sp.image, io.first2d.runtime.graphics.Resources.IMAGE_TYPES) { sp.image = it }
+            pair("Size", sp.width, sp.height, "WH") { w, h -> sp.width = w; sp.height = h }
+            color("Tint", sp.tint) { sp.tint = it }
+            choice("Blend", sp.blend, Blend.entries) { sp.blend = it }
+            number("Parallax", sp.parallax) { sp.parallax = it }
+            field("Atlas region", sp.region) { sp.region = it.trim() }
+            asset("Shader", sp.shader, setOf("frag")) { sp.shader = it }
+            gap()
+        }
+    }
+    e.light?.let { l ->
+        if (section("Light", "lightbulb", Ink.GOLD) { e.light = null }) {
+            toggle("Directional", l.directional) { l.directional = it }
+            color("Color", l.color) { l.color = it }
+            number("Radius", l.radius) { l.radius = it.coerceIn(1f, 8192f) }
+            number("Intensity", l.intensity) { l.intensity = it.coerceIn(0f, 8f) }
+            toggle("Shadows", l.shadows) { l.shadows = it }
+            field("Rays", l.rays.toString()) { l.rays = (it.toIntOrNull() ?: l.rays).coerceIn(8, 512) }
+            gap()
+        }
+    }
+    e.emitter?.let { em ->
+        if (section("Particles", "sparkles", Ink.VIOLET) { e.emitter = null }) {
+            asset("Texture", em.texture, io.first2d.runtime.graphics.Resources.IMAGE_TYPES) { em.texture = it }
+            number("Rate", em.rate) { em.rate = it.coerceIn(0f, 400f) }
+            field("Burst", em.burst.toString()) { em.burst = (it.toIntOrNull() ?: em.burst).coerceIn(0, 500) }
+            number("Life", em.life) { em.life = it.coerceIn(.05f, 20f) }
+            number("Speed", em.speed) { em.speed = it.coerceIn(0f, 2000f) }
+            number("Spread", em.spread) { em.spread = it.coerceIn(0f, 360f) }
+            number("Gravity", em.gravity) { em.gravity = it }
+            number("Spin", em.spin) { em.spin = it }
+            pair("Size", em.startSize, em.endSize, "SE") { a, b -> em.startSize = a; em.endSize = b }
+            color("From", em.from) { em.from = it }
+            color("To", em.to) { em.to = it }
+            gap()
+        }
+    }
+    e.sound?.let { s2 ->
+        if (section("Audio", "volume-2", Ink.CYAN) { e.sound = null }) {
+            asset("File", s2.file, setOf("wav", "ogg")) { s2.file = it }
+            choice("Bus", s2.bus, Bus.entries) { s2.bus = it }
+            number("Volume", s2.volume) { s2.volume = it.coerceIn(0f, 1f) }
+            number("Fade in", s2.fadeIn) { s2.fadeIn = it.coerceAtLeast(0f) }
+            number("Range", s2.range) { s2.range = it.coerceAtLeast(0f) }
+            toggle("Loop", s2.loop) { s2.loop = it }
+            toggle("Play on start", s2.autoPlay) { s2.autoPlay = it }
+            gap()
+        }
+    }
     e.tiles?.let { if (section("Tile layer", "grid-3x3", Ink.GREEN) { e.tiles = null }) data("Tiles", it) { e.tiles = it } }
-    e.light?.let { if (section("Light", "lightbulb", Ink.GOLD) { e.light = null }) data("Light", it) { e.light = it } }
-    e.emitter?.let { if (section("Particles", "sparkles", Ink.VIOLET) { e.emitter = null }) data("Particles", it) { e.emitter = it } }
-    e.sound?.let { if (section("Audio", "volume-2", Ink.CYAN) { e.sound = null }) data("Audio", it) { e.sound = it } }
+    e.animation?.let { if (section("Animation", "film", Ink.VIOLET) { e.animation = null }) data("Animation", it) { e.animation = it } }
     e.widget?.let { if (section("UI", "panels-top-left", Ink.BLUE) { e.widget = null }) data("Widget", it) { e.widget = it } }
     if (e.script.isNotEmpty() && section("Script", "file-code-2", Ink.CYAN) { e.script = "" }) {
         asset("Script", e.script, setOf("lua")) { e.script = it }

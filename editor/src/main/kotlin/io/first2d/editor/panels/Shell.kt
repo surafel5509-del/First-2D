@@ -149,6 +149,7 @@ class Shell(private val app: Studio) {
             add(Option("Toggle inspector", "panel-right") { layout.inspector = !layout.inspector })
             add(Option("Toggle bottom dock", "panel-bottom") { layout.dock = !layout.dock })
         }
+        add(Option("Audio mix", "sliders-horizontal") { if (stopped) app.mixer.show() })
         add(Option("Maximize / restore", "maximize-2") { layout.maximize = !layout.maximize })
         add(Option("Grid: ${layout.spacing} px", "grid-3x3") { app.ask("Grid spacing (1-1024)", layout.spacing.toString()) {
             layout.spacing = it.toInt().coerceIn(1, 1024)

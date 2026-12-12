@@ -44,6 +44,8 @@ class Studio(val host: Host) : KtxApplicationAdapter {
     lateinit var shell: Shell
     val scriptEditor get() = _scriptEditor
     private lateinit var _scriptEditor: io.first2d.editor.panels.ScriptEditor
+    val mixer get() = _mixer
+    private lateinit var _mixer: io.first2d.editor.panels.AudioMixer
     var player: Player? = null
         private set
     private var gameHost: GameHost? = null
@@ -87,7 +89,7 @@ class Studio(val host: Host) : KtxApplicationAdapter {
         val next = Document(project.load())
         if (::store.isInitialized) {
             if (doc.dirty) save()
-            stop(); resources.dispose(); renderer.dispose(); gameHost?.dispose()
+            stop(); resources.dispose(); renderer.dispose(); gameHost?.dispose(); mixer.dispose()
         }
         store = project; doc = next
         layout.project = project.root.name; layout.home(); layout.active = Dock.PROJECT
@@ -97,6 +99,7 @@ class Studio(val host: Host) : KtxApplicationAdapter {
         hierarchy = Hierarchy(this); browser = Browser(this); inspector = Inspector(this)
         scenePanel = ScenePanel(this); shell = Shell(this)
         _scriptEditor = io.first2d.editor.panels.ScriptEditor(this)
+        _mixer = io.first2d.editor.panels.AudioMixer(this)
         updateInput()
         layout.save()
         lastSave = System.currentTimeMillis()
@@ -154,13 +157,14 @@ class Studio(val host: Host) : KtxApplicationAdapter {
         ScreenUtils.clear(.065f, .071f, .087f, 1f)
         ui.begin()
         val modal = ::_scriptEditor.isInitialized && _scriptEditor.isOpen
-        // The editor is modal, so the panels behind it must not react to the click that lands in it.
-        if (modal) ui.blocked = true
+        val mixing = ::_mixer.isInitialized && _mixer.open
+        // Both overlays are modal, so the panels behind them must not react to the click that lands in them.
+        if (modal || mixing) ui.blocked = true
         shell.draw()
         if (modal) {
             _scriptEditor.draw(io.first2d.editor.ui.Area(0, 0, ui.w, ui.h))
             if (pointer.pressed) _scriptEditor.click(pointer.x, pointer.y)
-        }
+        } else if (mixing) _mixer.draw(io.first2d.editor.ui.Area(0, 0, ui.w, ui.h))
         ui.blocked = false
         if (player == null) scenePanel.sheetEditor.update(Gdx.graphics.deltaTime)
         attempt { ui.finish() }
@@ -171,7 +175,7 @@ class Studio(val host: Host) : KtxApplicationAdapter {
             attempt { save() }
         }
         if (mobile) Gdx.graphics.isContinuousRendering = player?.paused == false || pointer.held ||
-            (::_scriptEditor.isInitialized && _scriptEditor.isOpen)
+            (::_scriptEditor.isInitialized && _scriptEditor.isOpen) || (::_mixer.isInitialized && _mixer.open)
     }
     override fun pause() {
         player?.suspend()

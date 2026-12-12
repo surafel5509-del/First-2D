@@ -26,7 +26,7 @@ versioned project format. This repository is under active construction; see
 - [`docs/architecture.md`](docs/architecture.md) — layers, ownership, threading, format.
 - [`docs/dependencies.md`](docs/dependencies.md) — verified versions and why they were chosen.
 - [`docs/status.md`](docs/status.md) — implemented features, known gaps, how to verify.
-- [`docs/verification.md`](docs/verification.md) — all 29 executable suites and what each proves.
+- [`docs/verification.md`](docs/verification.md) — all 30 executable suites and what each proves.
 
 ## Quick start
 
