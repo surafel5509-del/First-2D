@@ -10,6 +10,7 @@ fun main() {
     gameChecks()
     saveChecks()
     prefabChecks()
+    timerChecks()
     scriptSaveChecks()
     assetChecks(sampleRoot())
     animationChecks(sampleRoot())

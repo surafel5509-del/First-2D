@@ -12,11 +12,17 @@ import org.luaj.vm2.lib.MathLib
  * access, and an instruction budget per entry point. A failure disables that instance.
  */
 class Scripts(private val host: ScriptHost) {
-    private class Timer(var remaining: Float, val fn: LuaValue)
+    private class Timer(val id: Int, var remaining: Float, val fn: LuaValue, val repeat: Float = 0f) {
+        var cancelled = false
+    }
 
     private inner class Instance(val entity: Int, val path: String, val api: ScriptApi) {
-        val globals = Globals().also { install(it, api) }
+        // install() needs the instance (timer handles), the instance needs its globals: bind them
+        // after construction rather than during field initialisation.
+        val globals: Globals = Globals().also { install(it, api, this) }
         val timers = ArrayList<Timer>()
+        /** Handles cancelled from inside their own callback, checked when a repeat re-arms. */
+        val cancelled = HashSet<Int>()
         var body: LuaValue = LuaValue.NIL
         var thread: LuaThread? = null
         var sethook: LuaValue = LuaValue.NIL
@@ -60,16 +66,31 @@ class Scripts(private val host: ScriptHost) {
         // The budget hook belongs to the thread; entering a new call after it fired loses it.
         instance.sethook.invoke(LuaValue.varargsOf(arrayOf(instance.thread!!, LuaValue.NIL,
             LuaValue.EMPTYSTRING, LuaValue.valueOf(0))))
-        invoke(instance, "update", arrayOf(LuaValue.valueOf(dt.toDouble())))
+        try { invoke(instance, "update", arrayOf(LuaValue.valueOf(dt.toDouble()))) } finally {
+            // The shared hook has no owner, so a script that died in this call would otherwise be
+            // aborted a moment later; clearing it here keeps the next script's first call clean.
+            instance.sethook.invoke(LuaValue.varargsOf(arrayOf(instance.thread!!, LuaValue.NIL,
+                LuaValue.EMPTYSTRING, LuaValue.valueOf(0))))
+        }
         if (instance.timers.isEmpty()) return
         val due = ArrayList<Timer>(2)
-        for (timer in instance.timers) {
+        // One pass: cancelled timers are dropped, due ones are collected and removed, and the
+        // rest keep counting down. Advancing the index on every branch is what keeps this linear.
+        var i = 0
+        while (i < instance.timers.size) {
+            val timer = instance.timers[i]
+            if (timer.cancelled) { instance.timers.removeAt(i); continue }
             timer.remaining -= dt
-            if (timer.remaining <= 0f) due.add(timer)
+            if (timer.remaining <= 0f) { due.add(timer); instance.timers.removeAt(i) } else i++
         }
         for (timer in due) {
-            instance.timers.remove(timer)
             try { guard(instance); timer.fn.call() } catch (ex: Throwable) { fail(instance, ex) }
+            // A repeating timer re-arms itself after the call, keeping its cancellation handle so a
+            // script can cancel it from inside its own callback. A dead script stops it for good.
+            if (timer.repeat > 0f && !instance.dead && !timer.cancelled) {
+                timer.remaining = timer.repeat
+                instance.timers.add(timer)
+            }
         }
     }
 
@@ -93,6 +114,21 @@ class Scripts(private val host: ScriptHost) {
         override fun call(): LuaValue = throw Limit()
     }
 
+    private var nextTimer = 1
+
+    /**
+     * Timer scheduling shared by after()/every(). Timers live with their script instance, so they
+     * die when it does; the maximum count keeps a looping script from growing the list forever.
+     */
+    private fun schedule(instance: Instance, delay: Float, fn: LuaValue, repeat: Float): Int {
+        if (!fn.isfunction()) { host.report("timer needs a function"); return 0 }
+        if (instance.timers.size >= MAX_TIMERS) { host.report("timer limit reached"); return 0 }
+        val wait = delay.coerceIn(0f, 3600f)
+        val timer = Timer(nextTimer++, wait, fn, repeat)
+        instance.timers.add(timer)
+        return timer.id
+    }
+
     private fun guard(instance: Instance) {
         instance.sethook.invoke(LuaValue.varargsOf(arrayOf(instance.thread!!, hook,
             LuaValue.EMPTYSTRING, LuaValue.valueOf(BUDGET))))
@@ -113,7 +149,7 @@ class Scripts(private val host: ScriptHost) {
         return (cause.message ?: cause.javaClass.simpleName).take(300)
     }
 
-    private fun install(g: Globals, api: ScriptApi) {
+    private fun install(g: Globals, api: ScriptApi, instance: Instance) {
         g.load(BaseLib())
         g.load(PackageLib())
         g.load(StringLib())
@@ -156,7 +192,21 @@ class Scripts(private val host: ScriptHost) {
             else LuaValue.valueOf(api.spawn(args.arg(1).checkjstring(), args.arg(2).tofloat(), args.arg(3).tofloat()))
         })
         g.set("emit", one { api.event(it.checkjstring()); Unit })
-        g.set("after", one { delay -> LuaValue.valueOf(0.0) })
+        // after(delay, fn) runs fn once; every(interval, fn) repeats. Both return a handle usable
+        // with cancel(handle). Delays are clamped so a script cannot stall the scheduler.
+        g.set("after", two { delay, fn ->
+            LuaValue.valueOf(schedule(instance, delay.tofloat(), fn, 0f))
+        })
+        g.set("every", two { interval, fn ->
+            val period = interval.tofloat().coerceIn(.01f, 3600f)
+            LuaValue.valueOf(schedule(instance, period, fn, period))
+        })
+        g.set("cancel", one { handle ->
+            val id = handle.optint(0)
+            instance.timers.firstOrNull { it.id == id }?.let { it.cancelled = true }
+            instance.cancelled.add(id)
+            Unit
+        })
         g.set("random", two { a, b ->
             val low = a.tofloat()
             low + (b.tofloat() - low) * java.util.concurrent.ThreadLocalRandom.current().nextFloat()
@@ -186,7 +236,10 @@ class Scripts(private val host: ScriptHost) {
         else -> LuaValue.NIL
     }
 
-    companion object { const val BUDGET = 200_000 }
+    companion object {
+        const val BUDGET = 200_000
+        const val MAX_TIMERS = 64
+    }
 }
 
 interface ScriptHost {

@@ -320,3 +320,96 @@ fun prefabChecks() = suite("prefabs and spawning") {
     check(created <= io.first2d.runtime.Prefabs.LIMIT) { "Spawn budget exceeded: $created" }
     check(created > 0) { "Budget must still allow spawning" }
 }
+
+/** after/every/cancel are real scheduling primitives, not stubs. */
+fun timerChecks() = suite("script timers") {
+    val world = io.first2d.engine.World(io.first2d.engine.Scene())
+    val calls = ArrayList<String>()
+    val api = object : io.first2d.scripting.ScriptApi {
+        override fun entity() = world.scene.entities.first()
+        override fun held(action: String) = false
+        override fun pressed(action: String) = false
+        override fun face(direction: Int) = Unit
+        override fun x() = 0f
+        override fun y() = 0f
+        override fun setPosition(x: Float, y: Float) = Unit
+        override fun velocityX() = 0f
+        override fun velocityY() = 0f
+        override fun velocity(vx: Float, vy: Float) = Unit
+        override fun ray(dx: Float, dy: Float) = 0
+        override fun grounded() = false
+        override fun play(file: String) = false
+        override fun name(id: Int) = ""
+        override fun destroy(id: Int) = Unit
+        override fun scene(name: String) = Unit
+        override fun event(name: String, value: String) = Unit
+        override fun text(id: Int, value: String) = Unit
+        override fun spawn(name: String, x: Float, y: Float) = 0
+        override fun score(id: Int, value: Float) = Unit
+        override fun log(message: String) { calls.add(message) }
+        override fun save(key: String, value: Any) = Unit
+        override fun load(key: String): Any? = null
+        override fun erase(key: String) = Unit
+    }
+    val host = object : io.first2d.scripting.ScriptHost {
+        override fun api(entity: io.first2d.engine.Entity) = api
+        override fun report(message: String) {}
+    }
+    val scripts = io.first2d.scripting.Scripts(host)
+    val entity = world.scene.add("Clock")
+    scripts.attach(entity, "t.lua", """
+        function update(dt)
+          if not armed then
+            after(0.5, function() log("once") end)
+            every(0.25, function() log("tick") end)
+            local doomed = after(0.1, function() log("cancelled") end)
+            cancel(doomed)
+            armed = true
+          end
+        end
+    """.trimIndent())
+    repeat(2) { scripts.update(entity.id, 1f / 60) }
+    calls.clear()
+    // 0.2s: everything is still pending, including the handle the script already cancelled.
+    repeat(12) { scripts.update(entity.id, 1f / 60) }
+    check(calls.isEmpty()) { "Nothing may fire before its delay: $calls" }
+    repeat(18) { scripts.update(entity.id, 1f / 60) } // now ~0.53s
+    check(calls.count { it == "tick" } == 2) { "A 0.25s repeat must fire twice in 0.5s: $calls" }
+    check(calls.count { it == "once" } == 1) { "after() must fire exactly once: $calls" }
+    check("cancelled" !in calls) { "A cancelled timer must never run: $calls" }
+    repeat(60) { scripts.update(entity.id, 1f / 60) }
+    check(calls.count { it == "once" } == 1) { "after() must not repeat" }
+    check(calls.count { it == "tick" } >= 5) { "every() must keep firing: $calls" }
+    check("cancelled" !in calls) { "A cancelled timer must stay cancelled: $calls" }
+
+    // cancel() stops a repeating timer, and timers stop with their script.
+    val canceller = io.first2d.engine.World(io.first2d.engine.Scene())
+    val counter = intArrayOf(0)
+    val api2 = object : io.first2d.scripting.ScriptApi by api {
+        override fun log(message: String) { counter[0]++ }
+    }
+    val host2 = object : io.first2d.scripting.ScriptHost {
+        override fun api(entity: io.first2d.engine.Entity) = api2
+        override fun report(message: String) {}
+    }
+    val scripts2 = io.first2d.scripting.Scripts(host2)
+    val clock = canceller.scene.add("C")
+    scripts2.attach(clock, "c.lua", """
+        function update(dt)
+          if not armed then
+            handle = every(0.1, function() log("x") end)
+            armed = true
+          end
+        end
+        function event(name)
+          if name == "stop" then cancel(handle) end
+        end
+    """.trimIndent())
+    scripts2.update(clock.id, 1f / 60)
+    repeat(20) { scripts2.update(clock.id, 1f / 60) }
+    val before = counter[0]
+    check(before >= 2) { "Repeating timer never fired: $before" }
+    scripts2.event(clock.id, "stop")
+    repeat(30) { scripts2.update(clock.id, 1f / 60) }
+    check(counter[0] == before) { "cancel() must stop the repeat: $before -> ${counter[0]}" }
+}
