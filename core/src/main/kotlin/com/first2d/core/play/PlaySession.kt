@@ -1,5 +1,10 @@
 package com.first2d.core.play
 
+import com.first2d.core.audio.AudioBackend
+import com.first2d.core.audio.SilentAudio
+import com.first2d.core.audio.SoundBank
+import com.first2d.core.audio.SoundCue
+import com.first2d.core.audio.SoundRequest
 import com.first2d.core.model.GameProject
 import com.first2d.core.model.Scene
 
@@ -23,6 +28,8 @@ class PlaySession(
     private val startScene: Scene,
     val viewportWidth: Float,
     val viewportHeight: Float,
+    /** Optional audio sink; the editor passes the app backend, tests pass none. */
+    private val audio: AudioBackend = SilentAudio,
 ) {
     enum class State { RUNNING, PAUSED, FINISHED }
 
@@ -50,6 +57,14 @@ class PlaySession(
     val elapsedSeconds: Float get() = world.elapsedSeconds
 
     fun worldForScene(scene: Scene): GameWorld = createWorld(scene)
+
+    /** Plays a cue if the backend is real, clamped by the project volume. */
+    private fun play(cue: SoundCue) {
+        if (!audio.available) return
+        val master = project.settings.masterVolume.coerceIn(0f, 1f)
+        // Backends apply headroom; the core only expresses relative loudness.
+        audio.play(SoundRequest(cue = cue, volume = (SoundBank.spec(cue).volume * master).coerceIn(0f, 1f)))
+    }
 
     private fun createWorld(scene: Scene): GameWorld {
         tickSeconds = 1f / (project.settings.targetFps.coerceIn(30, 120))
@@ -94,6 +109,22 @@ class PlaySession(
         visitedScenes.clear()
         visitedScenes += startScene.id
         messages += "Restarted '${startScene.name}'"
+        playMusicFor(startScene)
+    }
+
+    /** Starts the scene's music, if any, respecting the project volume. */
+    private fun playMusicFor(scene: Scene) {
+        val master = project.settings.masterVolume.coerceIn(0f, 1f)
+        audio.playMusic(scene.musicAssetId, 0.35f * master)
+    }
+
+    /** Called by the shell when a run starts so the first scene's music plays. */
+    fun startAudio() {
+        playMusicFor(currentScene)
+    }
+
+    fun stopAudio() {
+        audio.stopMusic()
     }
 
     /**
@@ -108,13 +139,34 @@ class PlaySession(
             world.step(tickSeconds, input)
             for (event in world.drainEvents()) {
                 when (event) {
-                    is PlayEvent.Collected ->
+                    is PlayEvent.Collected -> {
                         messages += "Collected ${event.name} (+${event.points})"
+                        play(SoundCue.COIN)
+                    }
                     is PlayEvent.GoalReached -> {
                         messages += "Goal reached!"
+                        play(SoundCue.GOAL)
                         transitioned = handleGoal(event)
                     }
-                    is PlayEvent.Landed -> Unit
+                    is PlayEvent.Landed -> play(SoundCue.LAND)
+                    is PlayEvent.PlayerHurt -> {
+                        messages += "OUCH: ${event.cause}"
+                        play(SoundCue.HURT)
+                        if (world.gameOver) play(SoundCue.GAME_OVER)
+                    }
+                    is PlayEvent.EnemyDefeated -> {
+                        messages += "Defeated ${event.name}"
+                        play(SoundCue.STOMP)
+                    }
+                    is PlayEvent.CheckpointReached -> {
+                        messages += "Checkpoint '${event.label}'"
+                        play(SoundCue.CHECKPOINT)
+                    }
+                    is PlayEvent.LogicTriggered -> messages += "Logic: ${event.trigger} -> ${event.rule}"
+                    is PlayEvent.TimeUp -> {
+                        messages += "Time is up!"
+                        play(SoundCue.GAME_OVER)
+                    }
                 }
             }
         }

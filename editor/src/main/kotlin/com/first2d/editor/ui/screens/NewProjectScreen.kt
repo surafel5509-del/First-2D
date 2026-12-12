@@ -38,6 +38,7 @@ import com.first2d.editor.design.F2Icon
 import com.first2d.editor.design.HintText
 import com.first2d.editor.design.Icon
 import com.first2d.editor.design.IconButtonF2
+import com.first2d.editor.design.IconTile
 import com.first2d.editor.design.PrimaryButton
 import com.first2d.editor.design.SecondaryButton
 import com.first2d.editor.design.Space
@@ -63,6 +64,7 @@ fun NewProjectScreen(state: EditorState, onCancel: () -> Unit) {
     var packageId by remember { mutableStateOf("com.first2d.myfirstgame") }
     var packageTouched by remember { mutableStateOf(false) }
     var useStarter by remember { mutableStateOf(true) }
+    var template by remember { mutableStateOf(com.first2d.core.demo.GameTemplate.default) }
 
     val slug = name.lowercase().filter { it.isLetterOrDigit() }.take(24).ifBlank { "game" }
     val suggestedPackage = "com.first2d.$slug"
@@ -107,7 +109,7 @@ fun NewProjectScreen(state: EditorState, onCancel: () -> Unit) {
                     Icon(F2Icon.Sparkle, size = 13.dp, tint = Color.White.copy(alpha = 0.9f))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        if (useStarter) "Sunny Meadows starter" else "Empty level",
+                        template.title,
                         style = MaterialTheme.typography.labelMedium,
                         color = Color.White,
                     )
@@ -115,16 +117,12 @@ fun NewProjectScreen(state: EditorState, onCancel: () -> Unit) {
             }
             Spacer(Modifier.height(Space.md))
             Text(
-                if (useStarter) {
-                    "Two scenes with platforms, coins, a goal and a hero. Everything is editable — " +
-                        "press Play immediately, then move things around."
-                } else {
-                    "One scene with a ground strip, a player, three coins and a goal. Small, " +
-                        "clean and ready to build on."
-                },
+                template.blurb,
                 style = MaterialTheme.typography.bodySmall,
                 color = f2d.textSecondary,
             )
+            Spacer(Modifier.height(6.dp))
+            StatusPill(template.difficulty, f2d.accent, icon = F2Icon.Star)
             Spacer(Modifier.height(Space.lg))
             Banner(
                 text = "Projects are stored privately on this device and saved automatically.",
@@ -172,25 +170,28 @@ fun NewProjectScreen(state: EditorState, onCancel: () -> Unit) {
             }
             Spacer(Modifier.height(Space.lg))
 
-            Text("Starting point", style = MaterialTheme.typography.titleSmall, color = f2d.textPrimary)
+            Text("Template", style = MaterialTheme.typography.titleSmall, color = f2d.textPrimary)
+            Spacer(Modifier.height(4.dp))
+            HintText("Every template is a complete, playable level — not a mockup. Pick one, press Play, then take it apart.")
             Spacer(Modifier.height(Space.sm))
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                StartOption(
-                    title = "Starter game",
-                    subtitle = "Two playable scenes",
-                    icon = F2Icon.Sparkle,
-                    selected = useStarter,
-                    onClick = { useStarter = true },
-                    modifier = Modifier.weight(1f),
-                )
-                StartOption(
-                    title = "Empty level",
-                    subtitle = "Ground, player, goal",
-                    icon = F2Icon.Box,
-                    selected = !useStarter,
-                    onClick = { useStarter = false },
-                    modifier = Modifier.weight(1f),
-                )
+            // Two columns of template cards; each is a real project factory.
+            Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                for (row in com.first2d.core.demo.GameTemplate.entries.chunked(2)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        for (option in row) {
+                            TemplateCard(
+                                template = option,
+                                selected = template == option,
+                                onClick = {
+                                    template = option
+                                    useStarter = option == com.first2d.core.demo.GameTemplate.MEADOW
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
             }
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -209,6 +210,7 @@ fun NewProjectScreen(state: EditorState, onCancel: () -> Unit) {
                             name = name.trim(),
                             useStarterScene = useStarter,
                             packageId = effectivePackage,
+                            template = template,
                         )
                     },
                     enabled = nameValid && packageValid,
@@ -248,5 +250,57 @@ private fun StartOption(
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = f2d.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (selected) Icon(F2Icon.Check, size = 16.dp, tint = f2d.accent)
+    }
+}
+
+/** A selectable project template card. */
+@Composable
+private fun TemplateCard(
+    template: com.first2d.core.demo.GameTemplate,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) f2d.accentSoft else f2d.surfaceRaised)
+            .border(
+                1.dp,
+                if (selected) f2d.accent.copy(alpha = 0.7f) else f2d.panelBorder,
+                RoundedCornerShape(10.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(Space.sm),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(
+                when (template) {
+                    com.first2d.core.demo.GameTemplate.BLANK -> F2Icon.Box
+                    com.first2d.core.demo.GameTemplate.MEADOW -> F2Icon.Sparkle
+                    com.first2d.core.demo.GameTemplate.DUNGEON -> F2Icon.Location
+                    com.first2d.core.demo.GameTemplate.RUNNER -> F2Icon.Forward
+                },
+                if (selected) f2d.accent else f2d.textSecondary,
+                size = 26.dp,
+                iconSize = 13.dp,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                template.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (selected) f2d.accent else f2d.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            template.blurb,
+            style = MaterialTheme.typography.labelSmall,
+            color = f2d.textTertiary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

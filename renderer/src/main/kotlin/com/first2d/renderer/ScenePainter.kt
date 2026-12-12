@@ -20,6 +20,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Lookup used to turn a sprite component's asset id into pixels. */
+/** A point light used by [ScenePainter.drawLighting]. */
+data class Light(val position: Vec2, val radius: Float, val strength: Float = 0.9f)
+
 fun interface TextureProvider {
     fun bitmapFor(assetId: String?): Bitmap?
 
@@ -112,6 +115,7 @@ class ScenePainter(
         alphaMultiplier: Float = 1f,
         rotationOverride: Float? = null,
         silhouette: Int? = null,
+        animationFrame: Int = 0,
     ) {
         val sprite = obj.spriteRenderer() ?: return
         val width = obj.transform.worldWidth * scale
@@ -146,7 +150,12 @@ class ScenePainter(
                 canvas.drawRect(dest, fill)
             }
         } else if (texture != null) {
-            drawTexture(canvas, texture, dest, sprite, alpha)
+            val animator = obj.components.filterIsInstance<com.first2d.core.model.Component.Animator>().firstOrNull()
+            if (animator != null) {
+                drawAnimatedFrame(canvas, texture, dest, sprite, alpha, animator, animationFrame)
+            } else {
+                drawTexture(canvas, texture, dest, sprite, alpha)
+            }
         } else {
             drawFallback(canvas, dest, sprite, alpha)
         }
@@ -187,6 +196,44 @@ class ScenePainter(
             canvas.scale(if (sprite.flipX) -1f else 1f, if (sprite.flipY) -1f else 1f, dest.centerX(), dest.centerY())
         }
         canvas.drawBitmap(texture, null, dest, bitmapPaint)
+        if (sprite.flipX || sprite.flipY) canvas.restore()
+    }
+
+    /**
+     * Draws one cell of a sprite sheet. Sheets are laid out row-major with
+     * `columns` cells per row; the source rectangle is derived from the frame
+     * index so the painter never needs per-asset metadata.
+     */
+    private fun drawAnimatedFrame(
+        canvas: Canvas,
+        texture: Bitmap,
+        dest: RectF,
+        sprite: com.first2d.core.model.Component.SpriteRenderer,
+        alpha: Float,
+        animator: com.first2d.core.model.Component.Animator,
+        frame: Int,
+    ) {
+        val columns = animator.columns.coerceAtLeast(1)
+        val rows = animator.rows.coerceAtLeast(1)
+        val cellW = texture.width / columns
+        val cellH = texture.height / rows
+        if (cellW <= 0 || cellH <= 0) {
+            drawTexture(canvas, texture, dest, sprite, alpha)
+            return
+        }
+        val index = frame.coerceIn(0, columns * rows - 1)
+        val col = index % columns
+        val row = index / columns
+        val src = android.graphics.Rect(col * cellW, row * cellH, (col + 1) * cellW, (row + 1) * cellH)
+        bitmapPaint.alpha = (alpha * 255).toInt()
+        if (sprite.flipX || sprite.flipY) {
+            canvas.save()
+            canvas.scale(if (sprite.flipX) -1f else 1f, if (sprite.flipY) -1f else 1f, dest.centerX(), dest.centerY())
+        }
+        canvas.save()
+        canvas.clipRect(dest)
+        canvas.drawBitmap(texture, src, dest, bitmapPaint)
+        canvas.restore()
         if (sprite.flipX || sprite.flipY) canvas.restore()
     }
 
@@ -330,6 +377,79 @@ class ScenePainter(
             stroke.color = if (collider.solid) Color.argb(190, 80, 220, 140) else Color.argb(190, 255, 200, 60)
             canvas.drawRect(c.x - w / 2f, c.y - h / 2f, c.x + w / 2f, c.y + h / 2f, stroke)
         }
+    }
+
+    /**
+     * Paints one particle burst. Particles are pure visual feedback, so they
+     * are drawn after the world with additive-feeling alpha ramps instead of
+     * participating in physics or lighting.
+     */
+    fun drawParticles(canvas: Canvas, view: WorldView, particles: List<com.first2d.core.play.Particle>) {
+        if (particles.isEmpty()) return
+        val radiusPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (p in particles) {
+            val screen = view.worldToScreen(p.renderPosition())
+            val r = (p.size * view.zoom).coerceIn(1.5f, 18f) * (1f - p.progress * 0.5f)
+            radiusPaint.color = p.color
+            radiusPaint.alpha = (p.alpha * 0.85f).toInt().coerceIn(0, 255)
+            canvas.drawCircle(screen.x, screen.y, r, radiusPaint)
+        }
+    }
+
+    /**
+     * Lighting pass: darkens the frame and punches out soft light around
+     * requested positions. [lights] are (world position, radius, strength).
+     * The result is a cheap, Unity-style "lighting is a multiply layer" look
+     * that stays readable on low-end phones because it is one bitmap.
+     */
+    fun drawLighting(
+        canvas: Canvas,
+        view: WorldView,
+        lights: List<Light>,
+        ambient: Float = 0.55f,
+    ) {
+        if (lights.isEmpty() || ambient <= 0f) return
+        val width = canvas.width
+        val height = canvas.height
+        if (width <= 0 || height <= 0) return
+        val overlay = lightingBitmap(width, height)
+        val oc = Canvas(overlay)
+        // Fill with the ambient darkness (alpha = how dark it is).
+        val shadow = Paint().apply { color = Color.argb((ambient * 255).toInt().coerceIn(0, 255), 6, 10, 20) }
+        oc.drawRect(0f, 0f, width.toFloat(), height.toFloat(), shadow)
+        // Punch light holes with DST_OUT so the darkness is removed.
+        val hole = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT) }
+        for (light in lights) {
+            val screen = view.worldToScreen(light.position)
+            val radius = (light.radius * view.zoom).coerceAtLeast(8f)
+            if (screen.x + radius < 0 || screen.x - radius > width || screen.y + radius < 0 || screen.y - radius > height) continue
+            hole.shader = android.graphics.RadialGradient(
+                screen.x, screen.y, radius,
+                intArrayOf(
+                    Color.argb((255 * light.strength).toInt().coerceIn(0, 255), 255, 210, 150),
+                    Color.argb((120 * light.strength).toInt().coerceIn(0, 255), 255, 200, 140),
+                    Color.TRANSPARENT,
+                ),
+                floatArrayOf(0f, 0.45f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            oc.drawCircle(screen.x, screen.y, radius, hole)
+        }
+        canvas.drawBitmap(overlay, 0f, 0f, null)
+        lightingBitmap = overlay
+    }
+
+    private var lightingBitmap: Bitmap? = null
+
+    private fun lightingBitmap(width: Int, height: Int): Bitmap {
+        val existing = lightingBitmap
+        if (existing != null && existing.width == width && existing.height == height && !existing.isRecycled) {
+            existing.eraseColor(Color.TRANSPARENT)
+            return existing
+        }
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8)
+        lightingBitmap = bitmap
+        return bitmap
     }
 
     /** Rubber-band rectangle for marquee selection / drag previews. */

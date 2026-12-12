@@ -12,6 +12,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.first2d.app.audio.GameAudio
 import com.first2d.app.storage.AssetImporter
 import com.first2d.app.storage.FileProjectStorage
 import com.first2d.core.data.ProjectRepository
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var editorState: EditorState
     private lateinit var importer: AssetImporter
     private lateinit var buildController: BuildController
+    private lateinit var audio: GameAudio
 
     /** Import target: the project open when the picker was launched. */
     private var pendingImportProjectId: String? = null
@@ -70,6 +72,8 @@ class MainActivity : ComponentActivity() {
         repository = ProjectRepository(storage)
         importer = AssetImporter(this, storage)
 
+        audio = GameAudio(this)
+
         val exportRoot = File(getExternalFilesDir(null) ?: File(storageRoot, "exports"), "exports")
         buildController = BuildController(
             output = object : BuildOutput {
@@ -93,7 +97,7 @@ class MainActivity : ComponentActivity() {
             },
         )
 
-        editorState = EditorState(repository).apply {
+        editorState = EditorState(repository, audio = audio).apply {
             assetFileResolver = resolver@{ source ->
                 val projectId = project?.id ?: return@resolver null
                 storage.fileFor("projects/$projectId/$source").takeIf { it.isFile }
@@ -165,6 +169,12 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // Autosave on backgrounding: never lose the user's edits.
         if (::editorState.isInitialized) editorState.flushSave()
+        if (::editorState.isInitialized) editorState.stopAudio()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (::audio.isInitialized) audio.release()
     }
 
     /** The most recent exported bundle; opening it offers a system share sheet. */

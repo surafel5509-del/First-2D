@@ -110,6 +110,7 @@ fun SceneEditorScreen(
     var leftOpen by remember { mutableStateOf(true) }
     var rightOpen by remember { mutableStateOf(true) }
     var showTemplates by remember { mutableStateOf(false) }
+    var toolboxOpen by remember { mutableStateOf(false) }
     var sizePx by remember { mutableStateOf(IntSize.Zero) }
     var viewportRef by remember { mutableStateOf<SceneViewportView?>(null) }
     // Panels dock side-by-side on tablets and float over the viewport on
@@ -124,6 +125,18 @@ fun SceneEditorScreen(
     val callbacks = remember(state) {
         object : ViewportCallbacks {
             override fun onSelect(objectId: String?) = state.select(objectId)
+
+            override fun onToggleSelect(objectId: String) = state.toggleMultiSelect(objectId)
+
+            override fun onMoveSelection(dxWorld: Float, dyWorld: Float, start: Boolean, end: Boolean) {
+                if (start) state.beginGesture()
+                if (dxWorld != 0f || dyWorld != 0f) {
+                    val current = state.scene ?: return
+                    state.gestureEdit(SceneEdit.MoveMany(state.selectionIds, dxWorld, dyWorld))
+                    if (current.id == state.scene?.id) Unit
+                }
+                if (end) state.endGesture(changed = true)
+            }
             override fun onMoveObject(objectId: String, dxWorld: Float, dyWorld: Float, start: Boolean, end: Boolean) {
                 if (start) state.beginGesture()
                 if (dxWorld != 0f || dyWorld != 0f) {
@@ -131,6 +144,12 @@ fun SceneEditorScreen(
                 }
                 if (end) state.endGesture(changed = true)
             }
+
+            override fun onPaintTiles(
+                bounds: com.first2d.core.model.Rect2,
+                cellSize: Float,
+                erase: Boolean,
+            ) = state.paintTiles(bounds)
 
             override fun onCameraChanged(camera: Vec2, zoom: Float) = state.setCamera(camera, zoom)
 
@@ -204,11 +223,29 @@ fun SceneEditorScreen(
                 contentDescription = "Pan tool", active = state.tool == Tool.Pan,
             )
             IconButtonF2(
+                F2Icon.Cursor, onClick = { state.tool = Tool.Multi },
+                contentDescription = "Multi-select", active = state.tool == Tool.Multi,
+            )
+            IconButtonF2(
                 F2Icon.Add, onClick = {
                     showTemplates = !showTemplates
                     state.tool = Tool.Add
                 },
                 contentDescription = "Add object", active = state.tool == Tool.Add,
+            )
+            IconButtonF2(
+                F2Icon.Grid, onClick = {
+                    state.tool = if (state.tool == Tool.Tile) Tool.Select else Tool.Tile
+                    state.toolboxOpenHint()
+                },
+                contentDescription = "Tile brush", active = state.tool == Tool.Tile,
+            )
+            IconButtonF2(
+                F2Icon.Bolt, onClick = {
+                    toolboxOpen = !toolboxOpen
+                    if (toolboxOpen) rightOpen = false
+                },
+                contentDescription = "Toolbox", active = toolboxOpen,
             )
             ToolbarDivider()
             IconButtonF2(F2Icon.Grid, onClick = { state.gridVisible = !state.gridVisible }, active = state.gridVisible, contentDescription = "Grid")
@@ -316,6 +353,10 @@ fun SceneEditorScreen(
                                     showColliders = state.showColliders,
                                     tool = state.tool,
                                     playing = state.playSession != null,
+                                    extraSelectionIds = state.multiSelection.toList(),
+                                    showLighting = state.showLighting,
+                                    tileCellSize = state.tileCellSize,
+                                    tileErase = state.tileErase,
                                 )
                                 v.syncCamera(state.camera, state.zoom)
                                 if (v.playSession !== state.playSession) {
@@ -359,8 +400,22 @@ fun SceneEditorScreen(
                             )
                         }
 
+                        if (!wideLayout && toolboxOpen) {
+                            Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight()) {
+                                ToolboxPanel(
+                                    state = state,
+                                    modifier = Modifier
+                                        .width(248.dp)
+                                        .fillMaxHeight()
+                                        .background(f2d.surface)
+                                        .border(1.dp, f2d.panelBorder),
+                                    onClose = { toolboxOpen = false },
+                                    viewportView = viewportRef,
+                                )
+                            }
+                        }
                         // Inspector overlay on narrow screens.
-                        if (!wideLayout && rightOpen) {
+                        if (!wideLayout && rightOpen && !toolboxOpen) {
                             Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight()) {
                                 InspectorPanel(
                                     state = state,
@@ -391,7 +446,14 @@ fun SceneEditorScreen(
                 }
             }
 
-            if (wideLayout && rightOpen) {
+            if (wideLayout && toolboxOpen) {
+                ToolboxPanel(
+                    state = state,
+                    modifier = Modifier.width(272.dp).fillMaxHeight(),
+                    onClose = { toolboxOpen = false },
+                    viewportView = viewportRef,
+                )
+            } else if (wideLayout && rightOpen) {
                 InspectorPanel(
                     state = state,
                     modifier = Modifier.width(262.dp).fillMaxHeight(),
@@ -583,7 +645,14 @@ private fun PlayHud(state: EditorState, session: PlaySession, onPauseToggle: () 
             StatusPill("PLAYING", f2d.success, icon = F2Icon.Play)
             HudStat(F2Icon.Star, "Score", world.score.toString())
             HudStat(F2Icon.Sprite, "Coins", "${world.coinsCollected}/${world.totalCoins}")
-            HudStat(F2Icon.Clock, "Time", String.format("%.1fs", world.elapsedSeconds))
+            if (state.project!!.settings.lives > 0) {
+                HudStat(F2Icon.Touch, "Lives", world.lives.toString())
+            }
+            if (state.project!!.settings.levelTimeLimit > 0f) {
+                HudStat(F2Icon.Clock, "Left", String.format("%.0fs", world.timeRemaining))
+            } else {
+                HudStat(F2Icon.Clock, "Time", String.format("%.1fs", world.elapsedSeconds))
+            }
             Spacer(Modifier.width(4.dp))
             IconButtonF2(F2Icon.Pause, onClick = onPauseToggle, size = 28.dp, iconSize = 15.dp)
             IconButtonF2(F2Icon.Restart, onClick = onRestart, size = 28.dp, iconSize = 15.dp)
@@ -631,6 +700,42 @@ private fun PlayHud(state: EditorState, session: PlaySession, onPauseToggle: () 
                         PrimaryButton("Resume", onPauseToggle, icon = F2Icon.Play)
                         SecondaryButton("Restart", onRestart, icon = F2Icon.Restart)
                         SecondaryButton("Stop", onStop, icon = F2Icon.Stop, danger = true)
+                    }
+                }
+            }
+        }
+
+        // Game over: out of lives or out of time.
+        if (world.gameOver) {
+            Box(
+                Modifier.fillMaxSize().background(Color(0xC0000000)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(f2d.surface)
+                        .border(1.dp, f2d.danger, RoundedCornerShape(16.dp))
+                        .padding(Space.xl),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(F2Icon.Error, size = 36.dp, tint = f2d.danger)
+                    Spacer(Modifier.height(Space.sm))
+                    Text(
+                        "Game over",
+                        style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
+                        color = f2d.textPrimary,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Score ${world.score} · ${world.deaths} fall${if (world.deaths == 1) "" else "s"}",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                        color = f2d.textSecondary,
+                    )
+                    Spacer(Modifier.height(Space.lg))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        PrimaryButton("Try again", onRestart, icon = F2Icon.Restart)
+                        SecondaryButton("Back to editing", onStop, icon = F2Icon.Cursor)
                     }
                 }
             }

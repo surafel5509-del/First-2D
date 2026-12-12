@@ -9,7 +9,7 @@ format and editor UI — not a wrapper around Unity, Godot or Unreal.
 
 | | |
 |---|---|
-| **Status** | Milestone 1 — engine core + editor + playable demo + game-bundle export |
+| **Status** | Milestone 2 — engine core v2, four playable templates, authoring tools, audio, validation |
 | **Platform** | Android 8.0+ (API 26), landscape, phone and tablet |
 | **Built with** | Kotlin 2.1 · Jetpack Compose · custom `Canvas` renderer · Gradle 8.14 / AGP 8.9 |
 | **APK** | `dist/First2D-editor-0.1.0-debug.apk` (debug-signed, verified) |
@@ -20,7 +20,7 @@ format and editor UI — not a wrapper around Unity, Godot or Unreal.
 ## What works today
 
 Everything below is implemented, wired to a real action, and verified on the JVM
-(135 automated checks) and by building a signed APK. Nothing is a mock-up.
+(217 automated checks) and by building a signed APK. Nothing is a mock-up.
 
 ### Project manager
 - Welcome screen, project dashboard with painted thumbnails and metadata.
@@ -61,10 +61,61 @@ Everything below is implemented, wired to a real action, and verified on the JVM
 - Play session state machine: running / paused / finished, restart, scene transitions,
   and a message log surfaced in the editor console.
 
+### Gameplay systems (engine v2)
+- **Enemies** — walkers with wall/patrol-edge turn-around and sine-path flyers; landing
+  on a stompable enemy defeats it and bounces the player, touching one costs a life.
+- **Hazards** — spikes, lava, saws; a hit costs a life and respawns at the last checkpoint.
+- **Checkpoints** — set the respawn point once per run, with their own sound and burst.
+- **Moving platforms** — kinematic movers with easing and pauses; a solid lift carries
+  the player standing on it.
+- **Sprite animation** — a sprite-sheet animator component: frames, columns/rows, fps,
+  loop, ping-pong, play/pause, live in the editor canvas and in play.
+- **Lives, death counter and time limits** — project-level settings with a game-over
+  state; three lives is the default.
+- **Visual logic** — declarative rules ("when X happens, enable/disable/toggle object Z")
+  with coin thresholds, checkpoints and goal triggers. No code, fully serialised.
+- **Particles** — pooled, gravity-affected bursts for pickups, stomps, damage, checkpoints.
+- **Lighting** — a baked 2D lighting pass: goals, checkpoints and coins act as lamps,
+  toggleable live in the editor.
+- **Camera authoring** — look-ahead, deadzone, smoothing and zoom are per-scene data.
+
+### Audio
+- `SoundBank`: a platform-free table of synthesis recipes (pitch sweep, waveform,
+  envelope) for jump, land, coin, hurt, checkpoint, stomp, goal, game over and UI.
+- The app renders those recipes to WAV at first use and plays them through `SoundPool`;
+  music is a generated four-bar loop streamed with `AudioTrack` and loops seamlessly.
+- Master volume is a project setting; play mode starts scene music and stops on exit.
+- The core never touches Android audio APIs — it emits `SoundRequest`s to an
+  `AudioBackend`, which is why audio is testable on the JVM.
+
+### Authoring tools
+- **Multi-selection** — toggle objects in and out of the selection, drag them as a group.
+- **Align & distribute** — left/center/right/top/middle/bottom, spread X/Y.
+- **Group operations** — duplicate, delete and move many objects as one undo step.
+- **Generators** — drop a configurable grid of any object type (coin runs, enemy lines).
+- **Tile brush** — drag on the canvas to paint or erase tiled floors, walls and spikes,
+  with a live cell preview; platform-gap maths is respected by the test bot.
+- **Level validator** — checks for missing players, missing goals, goals buried in
+  geometry, unreachable coins, logic pointing at deleted objects, out-of-bounds objects,
+  hazards without colliders and duplicate players. Runs per scene, for the whole project,
+  and automatically during export.
+- **Toolbox panel** — one place for selection state, align/distribute, generators, tile
+  brush, validation, camera and scene controls.
+
+### Project templates
+Four complete, playable starting points, all verified by an automated playthrough:
+| Template | What it teaches |
+|---|---|
+| Blank platformer | Ground, coins, a goal — the smallest complete level |
+| Sunny Meadows | Two linked scenes, enemies, lifts, spikes, a checkpoint and a coin gate |
+| Dungeon crawl | Dark rooms with light-rimmed checkpoints, ledges, flyers and a logic-gated exit |
+| Sky runner | A long level with moving lifts, flyers, checkpoints and fast camera tuning |
+
 ### Play mode
 - Full-bleed play inside the editor with an on-screen D-pad and Jump button.
-- Pause / resume / restart / stop, live score, coins, timer, objective.
-- Completion overlay with score and time.
+- Pause / resume / restart / stop, live score, coins, lives, timer, objective.
+- Completion overlay with score and time; a distinct game-over overlay when lives run out
+  or the time limit expires.
 - Real error surfacing (missing goals, bad package ids, unreadable projects).
 
 ### Build & export
@@ -106,7 +157,7 @@ First-2D/
 │       ├── play/      GameLoop, GameWorld (physics), PlaySession
 │       ├── export/    GameExporter (validation/prepare), GameBundle (ZIP writer)
 │       ├── demo/      Starter project ("Sunny Meadows") and blank scene
-│       └── verify/    CoreChecks — 135 assertions, run on the JVM
+│       └── verify/    CoreChecks — 217 assertions, run on the JVM
 ├── renderer/      First2D Renderer — Android Canvas rendering layer
 │   └── src/main/kotlin/com/first2d/renderer/
 │       ├── WorldView.kt          World ↔ screen maths (camera, zoom, culling)
@@ -152,7 +203,7 @@ Run the engine's self-checks (no Android device needed):
 
 ```bash
 ./gradlew :core:verifyCore
-# First2D core: 135 checks passed
+# First2D core: 217 checks passed
 ```
 
 ### Running in this sandbox (offline toolchain)
@@ -167,10 +218,14 @@ does not need them.
 
 ## Using the editor
 
-1. **New game** → pick *Starter game* (two scenes: Meadow → Ridge) or *Empty level*.
+1. **New game** → pick a template card: *Blank platformer*, *Sunny Meadows* (two scenes,
+   Meadow → Ridge), *Dungeon crawl* or *Sky runner*. Each starts fully playable.
 2. The scene opens centred. Drag objects; pinch to zoom; two-finger drag pans.
 3. Tap an object to edit it in the inspector — transform, sprite, collider, behaviour.
 4. Toolbar **+** opens the object palette: tap the canvas to place it.
+   The **Bolt** button opens the toolbox (align, generate, tile brush, validate, camera),
+   the **grid-with-cursor** button arms the tile brush, and the multi-select tool lets you
+   grab several objects and move them together.
 5. Press **Play** (top bar) → on-screen D-pad + Jump. Pause, restart, or stop.
 6. Back or the project button autosaves and returns to the dashboard.
 7. **Build** → check the report → *Export game package* writes a verified `.f2d` bundle.
@@ -181,11 +236,12 @@ does not need them.
 
 | Check | Result |
 |---|---|
-| `:core:verifyCore` | **135 / 135** checks pass (JSON, maths, editing, persistence, physics, play session, export) |
-| `:app:assembleDebug` | **Build successful** — `app-debug.apk` (11 MB) |
+| `:core:verifyCore` | **217 / 217** checks pass (JSON, maths, editing, persistence, physics, play, mechanics, templates, audio table, export) |
+| `:app:assembleDebug` | **Build successful** — `app-debug.apk` (10.8 MB) |
 | `apksigner verify` | **Verified** — APK Signature Scheme v2, 1 signer |
 | `aapt2 dump badging` | `com.first2d.app`, versionName 0.1.0, minSdk 26, targetSdk 35 |
-| Real export | `dist/Sunny-Meadows-demo.f2d` — 6 entries, all scene JSON readable back |
+| Real export | `dist/Sunny-Meadows-demo.f2d` — 6 entries, 41 KB, all scene JSON readable back, `build/export.json` records 11 component types, `platformer-v2` |
+| Template playthroughs | Blank, Meadow, Dungeon and Runner are each completed by the simulated bot inside `verifyCore` |
 | On-device run | **Not possible in this environment** (no emulator/device, no KVM). The APK is compile- and signature-verified but has not been launched on hardware by me. |
 
 Honesty over optimism: the code compiles, packages and its logic is tested, but the UI
@@ -199,18 +255,20 @@ phone as the real acceptance test, and report anything that misbehaves.
 Ordered by the next smallest useful step. Each item is a milestone of its own, built and
 tested before the next one starts.
 
-1. **Sprite animation + animation editor** — sprite sheets, frame lists, idle/run/jump
-   clips, speed control, in-editor preview.
-2. **Audio system** — import MP3/OGG/WAV, `SoundPool` effects, `MediaPlayer` music,
-   play/pause/stop/volume, wired to components.
-3. **Visual scripting** — node graph (event → condition → action) with player movement,
-   collision and scene-transition nodes, compiled to the same components used now.
-4. **Real APK export** — package the `.f2d` bundle with a First2D player runtime,
+Done in milestone 2: sprite animation, audio system, first-pass visual logic, level
+validation, tile brush, multi-selection, align/distribute, generators, project templates.
+
+1. **Sprite-sheet import workflow** — slice a sheet into frames visually, clip timeline.
+2. **Richer visual scripting** — a node canvas (event → condition → action) with variables,
+   timers, score conditions and scene transitions; the current rule list is its data model.
+3. **Real APK export** — package the `.f2d` bundle with a First2D player runtime,
    configure icon/label/orientation, sign, and verify the result before offering it.
-5. **Sprite-sheet import** and a texture atlas for fewer draw calls.
-6. **OpenGL ES renderer** behind the existing `ScenePainter` abstraction for bigger scenes.
-7. **Multi-touch transform gizmos** (rotate/scale handles) and marquee selection.
-8. **Project import/export** as a single file for sharing between devices.
+4. **Imported audio** — decode OGG/MP3 assets for effects and music, per-scene volume.
+5. **Sprite-sheet atlas** for fewer draw calls, then an **OpenGL ES renderer** behind the
+   existing `ScenePainter` abstraction for bigger scenes.
+6. **Transform gizmos** (rotate/scale handles) and marquee selection of many objects.
+7. **Project import/export** as a single file for sharing between devices.
+8. **Prefabs** — reusable object groups, instanced across scenes.
 
 ---
 

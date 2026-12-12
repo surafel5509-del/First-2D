@@ -7,7 +7,7 @@ cannot perform.
 
 ```bash
 ./gradlew :core:verifyCore
-# → First2D core: 135 checks passed
+# → First2D core: 217 checks passed
 ```
 
 `core/src/main/kotlin/com/first2d/core/verify/CoreChecks.kt` is a plain-Kotlin harness
@@ -21,9 +21,15 @@ cannot perform.
 | Project format | Full encode/decode equality for project header, build settings and every component; scene links; newer-format rejection; foreign JSON rejection; minimal hand-written scene loading with defaults |
 | Repository | Save → list → load → partial scene save → rename → duplicate → delete; missing project error |
 | Physics | Landing on ground, running, jumping and returning to ground, wall blocking, coin pickup by walking, fresh world reset |
+| Gameplay v2 | Enemy stomp defeats and bounces, side contact costs a life, hazards cost a life and respawn at checkpoint, checkpoints latch, moving platforms carry the rider, animator frame clocks, logic rules enable/disable/toggle, game over on zero lives, time limit expiry |
+| Level validator | Missing player and buried goal are errors; coins above jump height, out-of-bounds objects, dangling logic and hazards without colliders are warnings; clean templates produce no issues |
+| Templates | All four project templates validate clean **and** are completed by the simulated bot player (lives remaining, goal reached) |
+| Align & bulk edits | Align/distribute maths, group duplicate offset, `paintGrid` inclusive edges and erase |
+| Audio | Every play cue has a synthesis recipe, event names map to cues, built-in music has notes, missing music warns but never blocks |
 | Play session | Running, pause freezes simulation, resume, goal-driven scene transition, restart resets score and scene |
 | Export | Validation blocking/warning split, `prepare` refusing invalid projects, manifest escaping, bundle ZIP contents, every scene readable back, asset inclusion, missing-asset warning path |
 | Demo playthrough | Both demo scenes are proven completable by a simulated player; every coin is geometrically reachable from a surface or the ground |
+| Bundle metadata | `build/export.json` records engine format, physics version, component list, lives, time limit and volume; missing scene music warns without blocking |
 | Templates | Every `ObjectTemplate` produces a named, renderable object; package id and file name validation |
 
 Because the harness lives in `main`, it also runs with a plain Kotlin CLI if needed.

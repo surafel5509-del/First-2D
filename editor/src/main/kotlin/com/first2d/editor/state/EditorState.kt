@@ -42,11 +42,13 @@ import kotlinx.coroutines.withContext
  * mutated on the main dispatcher.
  */
 /** Active pointer tool in the viewport. */
-enum class Tool { Select, Pan, Add }
+enum class Tool { Select, Multi, Pan, Add, Tile }
 
 class EditorState(
     private val repository: ProjectRepository,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    /** Where play-mode sound goes; the app injects a real backend, tests none. */
+    private val audio: com.first2d.core.audio.AudioBackend = com.first2d.core.audio.SilentAudio,
 ) {
     // ------------------------------------------------------------------
     // Screen routing
@@ -190,28 +192,35 @@ class EditorState(
      * Creates and opens a new project. [starter] decides between the built-in
      * demo level and an empty-but-playable starter scene.
      */
-    fun createProject(name: String, useStarterScene: Boolean, packageId: String? = null) {
+    fun createProject(
+        name: String,
+        useStarterScene: Boolean,
+        packageId: String? = null,
+        template: com.first2d.core.demo.GameTemplate? = null,
+    ) {
         scope.launch {
             saveStatus = "Creating project…"
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val safeName = name.trim().ifBlank { "Untitled game" }
-                    val base = if (useStarterScene) {
-                        DemoGames.starterProject(safeName)
-                    } else {
-                        val scene = DemoGames.blankScene("Scene 1")
-                        GameProject(
-                            id = Ids.project(),
-                            name = safeName,
-                            build = com.first2d.core.model.BuildSettings(
-                                packageId = packageId?.takeIf { it.isNotBlank() }
-                                    ?: "com.first2d.${Ids.sanitizeFileName(safeName).lowercase().replace("_", "")}",
-                                appName = safeName,
-                            ),
-                            scenes = listOf(scene),
-                            assets = DemoGames.builtinAssets(),
-                            startSceneId = scene.id,
-                        )
+                    val base = when {
+                        template != null -> com.first2d.core.demo.ProjectTemplates.create(template, safeName, packageId)
+                        useStarterScene -> DemoGames.starterProject(safeName)
+                        else -> {
+                            val scene = DemoGames.blankScene("Scene 1")
+                            GameProject(
+                                id = Ids.project(),
+                                name = safeName,
+                                build = com.first2d.core.model.BuildSettings(
+                                    packageId = packageId?.takeIf { it.isNotBlank() }
+                                        ?: "com.first2d.${Ids.sanitizeFileName(safeName).lowercase().replace("_", "")}",
+                                    appName = safeName,
+                                ),
+                                scenes = listOf(scene),
+                                assets = DemoGames.builtinAssets(),
+                                startSceneId = scene.id,
+                            )
+                        }
                     }
                     repository.saveProject(base)
                     repository.loadProject(base.id)
@@ -309,6 +318,232 @@ class EditorState(
     /** Selects an object and centres nothing (camera stays where the user put it). */
     fun select(objectId: String?) {
         selectedObjectId = objectId
+        multiSelection.clear()
+    }
+
+    // ------------------------------------------------------------------
+    // Multi-selection
+    // ------------------------------------------------------------------
+
+    /** Additional selected objects, excluding the primary selection. */
+    val multiSelection = mutableStateListOf<String>()
+
+    /** Every selected object id, primary first. */
+    val selectionIds: List<String>
+        get() = listOfNotNull(selectedObjectId) + multiSelection.filter { it != selectedObjectId }
+
+    val selectionCount: Int get() = selectionIds.size
+
+    /** Adds or removes [objectId] from the selection (tap with multi-select on). */
+    fun toggleMultiSelect(objectId: String) {
+        if (objectId == selectedObjectId) {
+            selectedObjectId = multiSelection.removeLastOrNull()
+            return
+        }
+        if (multiSelection.contains(objectId)) {
+            multiSelection.remove(objectId)
+        } else {
+            multiSelection.add(objectId)
+        }
+    }
+
+    fun selectMany(ids: List<String>) {
+        selectedObjectId = ids.firstOrNull()
+        multiSelection.clear()
+        multiSelection.addAll(ids.drop(1))
+    }
+
+    fun clearSelection() {
+        selectedObjectId = null
+        multiSelection.clear()
+    }
+
+    /** All currently selected objects that still exist. */
+    fun selectedObjects(): List<GameObject> {
+        val current = scene ?: return emptyList()
+        return selectionIds.mapNotNull { current.objectById(it) }
+    }
+
+    /** Applies a [SceneEditor] result directly, as one undo step. */
+    private fun applyEditorResult(result: com.first2d.core.editor.EditResult) {
+        if (!result.changed) {
+            result.message?.let { info(it) }
+            return
+        }
+        undoStack.addLast(scene ?: return)
+        redoStack.clear()
+        applyScene(result.scene)
+        result.message?.let { info(it) }
+    }
+
+    /** Live drags of a multi-selection move every object together. */
+    fun moveSelectionBy(dx: Float, dy: Float, recordHistory: Boolean = true) {
+        val ids = selectionIds
+        if (ids.isEmpty()) return
+        if (ids.size == 1) {
+            edit(SceneEdit.MoveObject(ids.first(), dx, dy), recordHistory)
+        } else {
+            edit(SceneEdit.MoveMany(ids, dx, dy), recordHistory)
+        }
+    }
+
+    fun duplicateSelection() {
+        val ids = selectionIds
+        if (ids.isEmpty()) return
+        val before = scene?.objects?.map { it.id }?.toSet().orEmpty()
+        edit(if (ids.size == 1) SceneEdit.DuplicateObject(ids.first()) else SceneEdit.DuplicateMany(ids))
+        val created = scene?.objects?.filter { it.id !in before }?.map { it.id }.orEmpty()
+        selectMany(created)
+    }
+
+    fun deleteSelection() {
+        val ids = selectionIds
+        if (ids.isEmpty()) return
+        edit(if (ids.size == 1) SceneEdit.DeleteObject(ids.first()) else SceneEdit.DeleteMany(ids))
+        clearSelection()
+    }
+
+    // ------------------------------------------------------------------
+    // Layout and generation tools
+    // ------------------------------------------------------------------
+
+    fun alignSelection(edge: com.first2d.core.editor.AlignEdge) {
+        val ids = selectionIds
+        if (ids.size < 2) {
+            warn("Select two or more objects to align")
+            return
+        }
+        val current = scene ?: return
+        applyEditorResult(SceneEditor(current).align(ids, edge))
+    }
+
+    fun distributeSelection(horizontal: Boolean) {
+        val ids = selectionIds
+        if (ids.size < 3) {
+            warn("Select three or more objects to distribute")
+            return
+        }
+        val current = scene ?: return
+        applyEditorResult(SceneEditor(current).distribute(ids, horizontal))
+    }
+
+    /** Grid generator used by the toolbox: drops a run of objects. */
+    var generatorColumns by mutableStateOf(4)
+    var generatorRows by mutableStateOf(1)
+    var generatorSpacingX by mutableStateOf(160f)
+    var generatorSpacingY by mutableStateOf(160f)
+
+    fun generateGrid(template: com.first2d.core.editor.ObjectTemplate, origin: Vec2) {
+        val current = scene ?: return
+        val cursor = pendingInsertPoint
+        val point = cursor ?: origin
+        undoStack.addLast(current)
+        redoStack.clear()
+        val result = SceneEditor(current).generate(
+            template = template,
+            origin = point,
+            columns = generatorColumns,
+            rows = generatorRows,
+            spacingX = generatorSpacingX,
+            spacingY = generatorSpacingY,
+        )
+        applyScene(result.scene)
+        result.message?.let { success(it) }
+    }
+
+    /** Last tap position in world space, where generated objects appear. */
+    var pendingInsertPoint: Vec2? = null
+
+    /** Scene camera authoring knobs surfaced in the inspector. */
+    fun updateCamera(block: (com.first2d.core.model.SceneCamera) -> com.first2d.core.model.SceneCamera) {
+        val current = scene ?: return
+        val updated = block(current.camera)
+        edit(SceneEdit.SetCamera(updated), recordHistory = false)
+    }
+
+    fun setSceneMusic(assetId: String?) {
+        edit(SceneEdit.SetMusic(assetId))
+    }
+
+    /** Lighting preview toggle for the editor viewport. */
+    var showLighting by mutableStateOf(false)
+
+    // ------------------------------------------------------------------
+    // Tile brush
+    // ------------------------------------------------------------------
+
+    /** Template stamped by the tile brush. */
+    var tileTemplate by mutableStateOf(com.first2d.core.editor.ObjectTemplate.Platform)
+
+    /** Size of one painted tile cell, in world units. */
+    var tileCellSize by mutableStateOf(64f)
+
+    /** Erase mode removes tiles instead of adding them. */
+    var tileErase by mutableStateOf(false)
+
+    // ------------------------------------------------------------------
+    // Level validation
+    // ------------------------------------------------------------------
+
+    /** Most recent validation report for the open scene, shown in the toolbox. */
+    var lastValidation by mutableStateOf<com.first2d.core.editor.LevelValidator.Report?>(null)
+
+    /** Validates the open scene and logs a readable summary. */
+    fun validateCurrentScene() {
+        val proj = project ?: return
+        val current = scene ?: return
+        val report = com.first2d.core.editor.LevelValidator.validateScene(current, proj)
+        lastValidation = report
+        when {
+            report.issues.isEmpty() -> success("Validation passed: '${current.name}' looks playable")
+            report.errors.isNotEmpty() -> {
+                error("Validation: ${report.errors.size} error(s)")
+                report.errors.take(4).forEach { error(it.message) }
+            }
+            else -> {
+                warn("Validation: ${report.warnings.size} warning(s)")
+                report.warnings.take(4).forEach { warn(it.message) }
+            }
+        }
+        report.issues.filter { it.severity == com.first2d.core.editor.LevelValidator.Severity.Info }
+            .take(3)
+            .forEach { info(it.message) }
+    }
+
+    /** Validates every scene in the project. */
+    fun validateProject() {
+        val proj = project ?: return
+        val reports = com.first2d.core.editor.LevelValidator.validateProject(proj)
+        val errors = reports.sumOf { it.errors.size }
+        val warnings = reports.sumOf { it.warnings.size }
+        if (errors == 0 && warnings == 0) {
+            success("All ${reports.size} scene(s) passed validation")
+        } else {
+            warn("Project validation: $errors error(s), $warnings warning(s) across ${reports.size} scene(s)")
+            reports.filter { it.issues.isNotEmpty() }.forEach { report ->
+                report.issues.take(3).forEach { issue -> warn("${report.sceneName}: ${issue.message}") }
+            }
+        }
+    }
+
+    /** Explains the tile brush the first time it is used. */
+    fun toolboxOpenHint() {
+        if (tool == Tool.Tile) {
+            info("Tile brush: drag on the canvas to paint ${tileTemplate.displayName.lowercase()} tiles")
+        }
+    }
+
+    /** Paints (or erases) tiles over a world-space rectangle. */
+    fun paintTiles(bounds: com.first2d.core.model.Rect2) {
+        val current = scene ?: return
+        val result = SceneEditor(current).paintGrid(
+            template = tileTemplate,
+            bounds = bounds,
+            cellWidth = tileCellSize,
+            cellHeight = tileCellSize,
+            erase = tileErase,
+        )
+        applyEditorResult(result)
     }
 
     /** Centers the view on an object (used from the hierarchy long-press). */
@@ -661,6 +896,14 @@ class EditorState(
         isDirty = true
     }
 
+    /** Project-wide gameplay settings (lives, timer, volume, sky). */
+    fun updateGameSettings(block: (com.first2d.core.model.GameSettings) -> com.first2d.core.model.GameSettings) {
+        val proj = project ?: return
+        project = proj.copy(settings = block(proj.settings), updatedAt = System.currentTimeMillis())
+        isDirty = true
+        saveProjectMeta()
+    }
+
     fun setCameraFollow(follow: Boolean) {
         val current = scene ?: return
         val editor = SceneEditor(current)
@@ -742,7 +985,8 @@ class EditorState(
             // fit, which keeps camera clamping valid on every screen size.
             viewportWidth = proj.settings.designWidth.toFloat(),
             viewportHeight = proj.settings.designHeight.toFloat(),
-        )
+            audio = audio,
+        ).also { it.startAudio() }
         playInput = com.first2d.core.play.PlayerInput.NONE
         playTime = 0f
         info("Play started — '${current.name}'")
@@ -777,8 +1021,14 @@ class EditorState(
         }
     }
 
+    /** Stops music when the app goes to the background. */
+    fun stopAudio() {
+        playSession?.stopAudio()
+    }
+
     fun stopPlay() {
         if (playSession != null) {
+            playSession?.stopAudio()
             playSession = null
             playInput = com.first2d.core.play.PlayerInput.NONE
             info("Play stopped")

@@ -126,6 +126,20 @@ object GameExporter {
         if (project.build.iconAssetId != null && project.build.iconAssetId !in assetIds) {
             issues += BuildIssue("Launch icon points to a deleted asset; the default First2D icon is used", fatal = false)
         }
+        // Scene music referencing a missing asset would fail silently at runtime.
+        for (scene in project.scenes) {
+            val music = scene.musicAssetId ?: continue
+            if (music !in assetIds) {
+                issues += BuildIssue("Scene '${scene.name}' has music that points to a deleted asset", fatal = false)
+            }
+        }
+        // A time limit shorter than a minute is almost always a mistake.
+        if (project.settings.levelTimeLimit in 0.01f..14.9f) {
+            issues += BuildIssue(
+                "Time limit is ${project.settings.levelTimeLimit.toInt()}s; levels shorter than 15s are usually unintentional",
+                fatal = false,
+            )
+        }
 
         return issues.sortedByDescending { it.fatal }
     }

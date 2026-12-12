@@ -49,7 +49,7 @@ class ProjectFormatException(message: String, cause: Throwable? = null) : Runtim
 object ProjectFormat {
     const val FORMAT_PROJECT = "first2d.project"
     const val FORMAT_SCENE = "first2d.scene"
-    const val FORMAT_VERSION = 1
+    const val FORMAT_VERSION = 2
 
     fun projectPath(projectId: String) = "$projectId/project.json"
 
@@ -91,6 +91,10 @@ object ProjectFormat {
                 "gravity" to Json.of(project.settings.gravity),
                 "targetFps" to Json.of(project.settings.targetFps),
                 "pixelsPerUnit" to Json.of(project.settings.pixelsPerUnit),
+                "lives" to Json.of(project.settings.lives),
+                "levelTimeLimit" to Json.of(project.settings.levelTimeLimit),
+                "showSky" to Json.of(project.settings.showSky),
+                "masterVolume" to Json.of(project.settings.masterVolume),
             ),
             "build" to Json.obj(
                 "packageId" to Json.of(project.build.packageId),
@@ -155,6 +159,10 @@ object ProjectFormat {
                 gravity = settings?.floatOr("gravity", 2400f) ?: 2400f,
                 targetFps = settings?.intOr("targetFps", 60) ?: 60,
                 pixelsPerUnit = settings?.floatOr("pixelsPerUnit", 1f) ?: 1f,
+                lives = settings?.intOr("lives", 3) ?: 3,
+                levelTimeLimit = settings?.floatOr("levelTimeLimit", 0f) ?: 0f,
+                showSky = settings?.boolOr("showSky", true) ?: true,
+                masterVolume = settings?.floatOr("masterVolume", 1f) ?: 1f,
             ),
             build = BuildSettings(
                 packageId = build?.strOr("packageId", "com.example.game") ?: "com.example.game",
@@ -210,8 +218,16 @@ object ProjectFormat {
                 "y" to Json.of(scene.camera.y),
                 "zoom" to Json.of(scene.camera.zoom),
                 "followPlayer" to Json.of(scene.camera.followPlayer),
+                "lookAheadX" to Json.of(scene.camera.lookAheadX),
+                "lookAheadY" to Json.of(scene.camera.lookAheadY),
+                "deadzoneX" to Json.of(scene.camera.deadzoneX),
+                "deadzoneY" to Json.of(scene.camera.deadzoneY),
+                "smoothTime" to Json.of(scene.camera.smoothTime),
+                "minZoom" to Json.of(scene.camera.minZoom),
+                "maxZoom" to Json.of(scene.camera.maxZoom),
             ),
             "nextSceneId" to (scene.nextSceneId?.let { Json.of(it) } ?: Json.Null),
+            "musicAssetId" to (scene.musicAssetId?.let { Json.of(it) } ?: Json.Null),
             "objects" to objects,
         )
         return Json.stringify(doc)
@@ -252,8 +268,16 @@ object ProjectFormat {
                 y = camera?.floatOr("y", 0f) ?: 0f,
                 zoom = camera?.floatOr("zoom", 1f) ?: 1f,
                 followPlayer = camera?.boolOr("followPlayer", true) ?: true,
+                lookAheadX = camera?.floatOr("lookAheadX", 0f) ?: 0f,
+                lookAheadY = camera?.floatOr("lookAheadY", 0f) ?: 0f,
+                deadzoneX = camera?.floatOr("deadzoneX", 0f) ?: 0f,
+                deadzoneY = camera?.floatOr("deadzoneY", 0f) ?: 0f,
+                smoothTime = camera?.floatOr("smoothTime", 0.16f) ?: 0.16f,
+                minZoom = camera?.floatOr("minZoom", 0.25f) ?: 0.25f,
+                maxZoom = camera?.floatOr("maxZoom", 3f) ?: 3f,
             ),
             nextSceneId = root.str("nextSceneId"),
+            musicAssetId = root.str("musicAssetId"),
             objects = objects,
         )
     }
@@ -299,6 +323,55 @@ object ProjectFormat {
         is Component.Goal -> Json.obj(
             "type" to Json.of(Component.Goal.TYPE),
             "nextSceneId" to (component.nextSceneId?.let { Json.of(it) } ?: Json.Null),
+        )
+        is Component.Animator -> Json.obj(
+            "type" to Json.of(Component.Animator.TYPE),
+            "frameCount" to Json.of(component.frameCount),
+            "columns" to Json.of(component.columns),
+            "rows" to Json.of(component.rows),
+            "fps" to Json.of(component.fps),
+            "loop" to Json.of(component.loop),
+            "pingPong" to Json.of(component.pingPong),
+            "playing" to Json.of(component.playing),
+        )
+        is Component.Enemy -> Json.obj(
+            "type" to Json.of(Component.Enemy.TYPE),
+            "speed" to Json.of(component.speed),
+            "patrolWidth" to Json.of(component.patrolWidth),
+            "flying" to Json.of(component.flying),
+            "patrolHeight" to Json.of(component.patrolHeight),
+            "stompable" to Json.of(component.stompable),
+            "damage" to Json.of(component.damage),
+            "gravityScale" to Json.of(component.gravityScale),
+        )
+        is Component.Hazard -> Json.obj(
+            "type" to Json.of(Component.Hazard.TYPE),
+            "damage" to Json.of(component.damage),
+        )
+        is Component.Checkpoint -> Json.obj(
+            "type" to Json.of(Component.Checkpoint.TYPE),
+            "label" to Json.of(component.label),
+        )
+        is Component.Mover -> Json.obj(
+            "type" to Json.of(Component.Mover.TYPE),
+            "dx" to Json.of(component.dx),
+            "dy" to Json.of(component.dy),
+            "durationSeconds" to Json.of(component.durationSeconds),
+            "pauseSeconds" to Json.of(component.pauseSeconds),
+            "startOffset" to Json.of(component.startOffset),
+        )
+        is Component.Logic -> Json.obj(
+            "type" to Json.of(Component.Logic.TYPE),
+            "rules" to Json.Arr(
+                component.rules.map { rule ->
+                    Json.obj(
+                        "trigger" to Json.of(rule.trigger),
+                        "action" to Json.of(rule.action),
+                        "targetObjectId" to (rule.targetObjectId?.let { Json.of(it) } ?: Json.Null),
+                        "threshold" to Json.of(rule.threshold),
+                    )
+                }.toMutableList(),
+            ),
         )
     }
 
@@ -366,6 +439,46 @@ object ProjectFormat {
             bob = o.boolOr("bob", true),
         )
         Component.Goal.TYPE -> Component.Goal(nextSceneId = o.str("nextSceneId"))
+        Component.Animator.TYPE -> Component.Animator(
+            frameCount = o.intOr("frameCount", 4).coerceIn(1, 64),
+            columns = o.intOr("columns", 4).coerceIn(1, 16),
+            rows = o.intOr("rows", 1).coerceIn(1, 16),
+            fps = o.floatOr("fps", 10f).coerceIn(0.1f, 120f),
+            loop = o.boolOr("loop", true),
+            pingPong = o.boolOr("pingPong", false),
+            playing = o.boolOr("playing", true),
+        )
+        Component.Enemy.TYPE -> Component.Enemy(
+            speed = o.floatOr("speed", 130f).coerceIn(0f, 2000f),
+            patrolWidth = o.floatOr("patrolWidth", 260f).coerceIn(0f, 8000f),
+            flying = o.boolOr("flying", false),
+            patrolHeight = o.floatOr("patrolHeight", 90f),
+            stompable = o.boolOr("stompable", true),
+            damage = o.intOr("damage", 1).coerceIn(0, 99),
+            gravityScale = o.floatOr("gravityScale", 1f),
+        )
+        Component.Hazard.TYPE -> Component.Hazard(damage = o.intOr("damage", 1).coerceIn(0, 99))
+        Component.Checkpoint.TYPE -> Component.Checkpoint(label = o.strOr("label", "Checkpoint"))
+        Component.Mover.TYPE -> Component.Mover(
+            dx = o.floatOr("dx", 0f),
+            dy = o.floatOr("dy", -320f),
+            durationSeconds = o.floatOr("durationSeconds", 2.4f).coerceIn(0.1f, 60f),
+            pauseSeconds = o.floatOr("pauseSeconds", 0.4f).coerceIn(0f, 30f),
+            startOffset = o.floatOr("startOffset", 0f),
+        )
+        Component.Logic.TYPE -> Component.Logic(
+            rules = o.arr("rules")?.items?.mapNotNull { item ->
+                val r = item as? Json.Obj ?: return@mapNotNull null
+                Component.LogicRule(
+                    trigger = r.strOr("trigger", Component.LogicRule.TRIGGER_START)
+                        .takeIf { it in Component.LogicRule.TRIGGERS } ?: Component.LogicRule.TRIGGER_START,
+                    action = r.strOr("action", Component.LogicRule.ACTION_TOGGLE)
+                        .takeIf { it in Component.LogicRule.ACTIONS } ?: Component.LogicRule.ACTION_TOGGLE,
+                    targetObjectId = r.str("targetObjectId"),
+                    threshold = r.intOr("threshold", 1).coerceIn(1, 999),
+                )
+            } ?: emptyList(),
+        )
         else -> null
     }
 }

@@ -89,12 +89,65 @@ fun SettingsScreen(state: EditorState, onBack: () -> Unit) {
                     }
                 }
                 SettingSwitch(
+                    title = "Lighting preview",
+                    subtitle = "Bake goals, checkpoints and coins as light sources",
+                    icon = F2Icon.Sparkle,
+                    checked = state.showLighting,
+                    onChange = { state.showLighting = it },
+                )
+                SettingSwitch(
                     title = "Console dock",
                     subtitle = "Show the event console under the viewport",
                     icon = F2Icon.Code,
                     checked = state.consoleVisible,
                     onChange = { state.consoleVisible = it },
                 )
+            }
+
+            Spacer(Modifier.height(Space.lg))
+            SettingsSection("Game") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = Space.sm, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(F2Icon.Music, size = 14.dp, tint = f2d.textTertiary)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Master volume", style = MaterialTheme.typography.bodySmall, color = f2d.textSecondary, modifier = Modifier.weight(1f))
+                    for (percent in listOf(0f, 0.5f, 1f)) {
+                        ToggleChip(
+                            "${(percent * 100).toInt()}%",
+                            project != null && kotlin.math.abs(project.settings.masterVolume - percent) < 0.01f,
+                            {
+                                state.updateGameSettings { it.copy(masterVolume = percent) }
+                                if (percent == 0f) state.warn("Sound muted") else state.info("Volume ${(percent * 100).toInt()}%")
+                            },
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = Space.sm, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(F2Icon.Touch, size = 14.dp, tint = f2d.textTertiary)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Lives", style = MaterialTheme.typography.bodySmall, color = f2d.textSecondary, modifier = Modifier.weight(1f))
+                    for (lives in listOf(1, 3, 5)) {
+                        ToggleChip(
+                            "$lives",
+                            project != null && project.settings.lives == lives,
+                            { state.updateGameSettings { it.copy(lives = lives) } },
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = Space.sm, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(F2Icon.Clock, size = 14.dp, tint = f2d.textTertiary)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Time limit", style = MaterialTheme.typography.bodySmall, color = f2d.textSecondary, modifier = Modifier.weight(1f))
+                    for (limit in listOf(0, 60, 120, 180)) {
+                        ToggleChip(
+                            if (limit == 0) "None" else "${limit}s",
+                            project != null && kotlin.math.abs(project.settings.levelTimeLimit - limit.toFloat()) < 0.5f,
+                            { state.updateGameSettings { it.copy(levelTimeLimit = limit.toFloat()) } },
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                }
             }
 
             Spacer(Modifier.height(Space.lg))
@@ -173,6 +226,8 @@ fun SettingsScreen(state: EditorState, onBack: () -> Unit) {
                 }
                 Divider()
                 InfoRow("Renderer", "Custom Android Canvas painter (ES-ready abstraction)")
+                Divider()
+                InfoRow("Audio", "Synthesised SFX + generated music loop (SoundPool/AudioTrack)")
                 Divider()
                 InfoRow("Engine core", "Pure Kotlin, fixed 60 Hz simulation")
                 Divider()

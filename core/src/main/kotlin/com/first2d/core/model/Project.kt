@@ -54,6 +54,14 @@ data class GameSettings(
     val gravity: Float = 2400f,
     val targetFps: Int = 60,
     val pixelsPerUnit: Float = 1f,
+    /** Starting lives; 0 means a single life with no death counter. */
+    val lives: Int = 3,
+    /** Play-time limit in seconds; 0 disables the timer. */
+    val levelTimeLimit: Float = 0f,
+    /** Draw a simple sky gradient behind parallax layers. */
+    val showSky: Boolean = true,
+    /** Master volume multiplier applied to every sound. */
+    val masterVolume: Float = 1f,
 )
 
 /**

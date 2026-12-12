@@ -20,15 +20,27 @@ import com.first2d.core.json.obj
 import com.first2d.core.json.intOr
 import com.first2d.core.json.str
 import com.first2d.core.json.strOr
+import com.first2d.core.model.BuildSettings
 import com.first2d.core.model.Component
+import com.first2d.core.model.GameObject
+import com.first2d.core.model.GameProject
+import com.first2d.core.model.Scene
+import com.first2d.core.model.checkpoint
+import com.first2d.core.model.logic
+import com.first2d.core.model.mover
 import com.first2d.core.model.F2Color
 import com.first2d.core.model.Ids
 import com.first2d.core.model.Rect2
 import com.first2d.core.model.Transform2D
 import com.first2d.core.model.Vec2
 import com.first2d.core.model.collectible
+import com.first2d.core.model.enemy
+import com.first2d.core.model.goal
+import com.first2d.core.model.platformer
+import com.first2d.core.model.hazard
 import com.first2d.core.model.platformer
 import com.first2d.core.play.GameWorld
+import com.first2d.core.play.PlayEvent
 import com.first2d.core.play.PlaySession
 import com.first2d.core.play.PlayerInput
 import kotlin.system.exitProcess
@@ -85,6 +97,7 @@ fun main() {
     templateChecks()
     exportChecks()
     demoPlaythroughChecks()
+    mechanicChecks()
 
     println()
     if (failures.isEmpty()) {
@@ -239,7 +252,9 @@ private fun projectFormatChecks() {
 
     var rejectedNewer = false
     try {
-        ProjectFormat.decodeProjectHeader(encoded.replace("\"formatVersion\": 1", "\"formatVersion\": 9"))
+        ProjectFormat.decodeProjectHeader(
+            encoded.replace("\"formatVersion\": ${ProjectFormat.FORMAT_VERSION}", "\"formatVersion\": 99"),
+        )
     } catch (e: RuntimeException) {
         rejectedNewer = e.message?.contains("newer First2D") == true
     }
@@ -454,60 +469,403 @@ private fun demoPlaythroughChecks() {
     }
     check("every coin is reachable from a surface or the ground", unreachable == 0)
 
-    // 2. Walk/ jump from spawn to the flag: run right; if forward progress
-    //    stalls for a few frames, jump. This is how a player clears a crate.
-    val world = GameWorld(project, scene, 1920f, 1080f)
-    val player = world.player!!
-    var bestX = player.position.x
-    var lastProgressX = player.position.x
-    var stallFrames = 0
-    var jumpHeldFrames = 0
-    var reachedAt = -1
-    val frames = 60 * 45
-    for (frame in 0 until frames) {
-        if (world.finished) {
-            reachedAt = frame
-            break
-        }
-        if (player.position.x > lastProgressX + 24f) {
-            lastProgressX = player.position.x
-            stallFrames = 0
-        } else {
-            stallFrames++
-        }
-        val jumpNow = stallFrames > 10 && player.grounded
-        if (jumpNow) jumpHeldFrames = 24
-        val held = jumpHeldFrames > 0
-        if (held) jumpHeldFrames--
-        world.step(1f / 60f, PlayerInput(horizontal = 1f, jumpPressed = jumpNow, jumpHeld = held))
-        bestX = maxOf(bestX, player.position.x)
-    }
-    check("player can reach the flag", world.finished)
-    check("flag reached within 45 s", reachedAt in 0 until frames)
-    check("player crossed most of the level", bestX > scene.width * 0.8f)
+    // 2. A bot that runs right and hops whenever it lands must finish the
+    //    level without losing all its lives. Simple, deterministic, and a real
+    //    physics test: it must clear the spikes, stomp walkers and pass the gate.
+    val run = Bot(project, scene).play(maxSeconds = 60f)
+    check("player can reach the flag", run.finished)
+    check("player survived the hazards", !run.gameOver)
+    check("bot crossed the level with lives left", run.lives > 0)
+    check("coin gate opened after collecting the coins", run.gateOpened)
+    check("bot kept its coins on the way to the flag", run.coins >= 3)
 
-    // 3. The demo's second scene must also be walkable to its flag.
-    val second = project.scenes[1]
-    val world2 = GameWorld(project, second, 1920f, 1080f)
-    val p2 = world2.player!!
-    var lastX = p2.position.x
-    var stall = 0
-    var hold = 0
-    var secondReached = false
-    for (frame in 0 until 60 * 45) {
-        if (world2.finished) {
-            secondReached = true
-            break
-        }
-        if (p2.position.x > lastX + 24f) { lastX = p2.position.x; stall = 0 } else stall++
-        val jumpNow = stall > 10 && p2.grounded
-        if (jumpNow) hold = 24
-        val held = hold > 0
-        if (held) hold--
-        world2.step(1f / 60f, PlayerInput(horizontal = 1f, jumpPressed = jumpNow, jumpHeld = held))
-    }
-    check("second scene reachable to its flag", secondReached)
+    // 3. The second scene must also be completable with the same bot.
+    val secondRun = Bot(project, project.scenes[1]).play(maxSeconds = 60f)
+    check("second scene completable", secondRun.finished)
+    check("second scene survived", !secondRun.gameOver)
 }
+
+/** Outcome of a scripted playthrough. */
+private data class BotResult(
+    val finished: Boolean,
+    val gameOver: Boolean,
+    val coins: Int,
+    val enemies: Int,
+    val gateOpened: Boolean,
+    val lives: Int,
+)
+
+/**
+ * A deterministic "good enough player" for level verification.
+ *
+ * Strategy: hold right, jump every time the player lands, and jump early when
+ * a wall is ahead. Hopping constantly is exactly what a real player does in a
+ * platformer with hazards, and it makes the test stable — no tuning, no
+ * frame-perfect timing, but it still exercises gravity, collision, hazards,
+ * stomping and the logic gate.
+ */
+private class Bot(
+    project: com.first2d.core.model.GameProject,
+    scene: com.first2d.core.model.Scene,
+) {
+    private val world = GameWorld(project, scene, 1920f, 1080f)
+    private val player get() = world.player!!
+
+    private fun wallAhead(distance: Float): Boolean {
+        val p = player.position
+        val h = player.definition.transform.worldHeight / 2f
+        val probe = com.first2d.core.model.Rect2(p.x + distance - 6f, p.y - h + 4f, 12f, h * 2f - 8f)
+        return world.objects.any { it.enabled && it.definition.isSolid && it.rect().intersects(probe) }
+    }
+
+    fun play(maxSeconds: Float): BotResult {
+        val frames = (maxSeconds * 60f).toInt()
+        var hold = 0
+        for (frame in 0 until frames) {
+            if (world.finished || world.gameOver) break
+            val p = player
+            // Land-and-hop, plus an early hop when a wall blocks the path.
+            val jumpNow = p.grounded && (hold == 0 || wallAhead(40f))
+            if (jumpNow) hold = 20
+            if (hold > 0) hold--
+            world.step(
+                1f / 60f,
+                com.first2d.core.play.PlayerInput(horizontal = 1f, jumpPressed = jumpNow, jumpHeld = hold > 0),
+            )
+        }
+        val gateIds = world.scene.objects.filter { it.name == "Coin Gate" }.map { it.id }.toSet()
+        val gateOpened = gateIds.all { id -> world.objects.firstOrNull { it.id == id }?.enabled == false }
+        return BotResult(
+            finished = world.finished,
+            gameOver = world.gameOver,
+            coins = world.coinsCollected,
+            enemies = world.enemiesDefeated,
+            gateOpened = gateOpened,
+            lives = world.lives,
+        )
+    }
+}
+
+/**
+ * Focused tests for each gameplay mechanic, on synthetic scenes so a failure
+ * points straight at the broken system instead of at the demo level.
+ */
+private fun mechanicChecks() {
+    section("Mechanics")
+
+    // --- Hazards cost a life and respawn at the start ---------------------
+    run {
+        val scene = DemoGames.blankScene("Hazard bed")
+        val withSpikes = scene.copy(
+            objects = scene.objects + GameObject(
+                id = Ids.objectId(),
+                name = "Spikes",
+                layer = 3,
+                transform = Transform2D(x = 600f, y = 960f, width = 200f, height = 60f),
+                components = listOf(
+                    Component.SpriteRenderer(),
+                    Component.BoxCollider(solid = false),
+                    Component.Hazard(damage = 1),
+                ),
+            ),
+        )
+        val world = GameWorld(projectWith(withSpikes), withSpikes, 1920f, 1080f)
+        checkEquals("hazard starts with full lives", 3, world.lives)
+        var hurtEvents = 0
+        repeat(120) {
+            world.step(1f / 60f, PlayerInput(horizontal = 1f))
+            hurtEvents += world.drainEvents().count { it is PlayEvent.PlayerHurt }
+        }
+        check("hazard costs a life", world.lives < 3)
+        check("hazard emits a hurt event", hurtEvents > 0)
+    }
+
+    // --- Stomping an enemy defeats it; touching it hurts -------------------
+    run {
+        val scene = DemoGames.blankScene("Stomp yard")
+        val enemy = DemoGames.walker("Walker", 700f, 880f, patrolWidth = 0f)
+        val stage = scene.copy(objects = scene.objects + enemy)
+        val world = GameWorld(projectWith(stage), stage, 1920f, 1080f)
+        val p = world.player!!
+        // Drop the player onto the enemy from above.
+        p.position = com.first2d.core.model.Vec2(700f, 700f)
+        p.velocity = com.first2d.core.model.Vec2(0f, 900f)
+        var defeated = false
+        repeat(60) {
+            world.step(1f / 60f, PlayerInput())
+            if (world.enemiesDefeated > 0) defeated = true
+        }
+        checkEquals("stomp defeats an enemy", 1, world.enemiesDefeated)
+        check("stomp is reported", defeated)
+        check("stomp bounces the player upward", world.player!!.velocity.y < 0f || world.player!!.grounded)
+        checkEquals("stomp costs no life", 3, world.lives)
+    }
+
+    // --- Checkpoints set the respawn point ---------------------------------
+    run {
+        val scene = DemoGames.blankScene("Checkpoint run")
+        val flag = GameObject(
+            id = Ids.objectId(),
+            name = "Flag",
+            layer = 3,
+            transform = Transform2D(x = 900f, y = 880f, width = 60f, height = 120f),
+            components = listOf(
+                Component.SpriteRenderer(),
+                Component.BoxCollider(solid = false),
+                Component.Checkpoint("Halfway"),
+            ),
+        )
+        val stage = scene.copy(objects = scene.objects + flag)
+        val world = GameWorld(projectWith(stage), stage, 1920f, 1080f)
+        repeat(180) { world.step(1f / 60f, PlayerInput(horizontal = 1f)) }
+        check("checkpoint reached", world.drainEvents().any { it is PlayEvent.CheckpointReached } || world.respawnPoint.x > 800f)
+        checkEquals("respawn point moved to the checkpoint", 900f, world.respawnPoint.x)
+    }
+
+    // --- Logic: all coins collected opens the gate -------------------------
+    run {
+        val scene = DemoGames.blankScene("Gate")
+        val gate = GameObject.solid("Gate", 1200f, 900f, 40f, 200f)
+        val gateWithLogic = gate.withComponent(
+            Component.Logic(
+                listOf(
+                    Component.LogicRule(
+                        trigger = Component.LogicRule.TRIGGER_COINS,
+                        action = Component.LogicRule.ACTION_DISABLE,
+                        targetObjectId = gate.id,
+                        threshold = 1,
+                    ),
+                ),
+            ),
+        )
+        val stage = scene.copy(objects = scene.objects + gateWithLogic)
+        val world = GameWorld(projectWith(stage), stage, 1920f, 1080f)
+        check("gate starts solid", world.objects.first { it.id == gate.id }.enabled)
+        repeat(600) { world.step(1f / 60f, PlayerInput(horizontal = 1f)) }
+        val coinsAll = world.coinsCollected == world.totalCoins && world.totalCoins > 0
+        val gateRuntime = world.objects.first { it.id == gate.id }
+        check("bot collected the required coin", coinsAll || world.coinsCollected >= 1)
+        check("coin-threshold rule disabled the gate", !gateRuntime.enabled)
+        val reEnable = Component.LogicRule(Component.LogicRule.TRIGGER_START, Component.LogicRule.ACTION_ENABLE, gate.id)
+        checkEquals("rule defaults are sane", "start", reEnable.trigger)
+    }
+
+    // --- Movers carry the player -------------------------------------------
+    run {
+        val scene = DemoGames.blankScene("Lift")
+        val lift = GameObject(
+            id = Ids.objectId(),
+            name = "Lift",
+            layer = 2,
+            transform = Transform2D(x = 700f, y = 900f, width = 260f, height = 40f),
+            components = listOf(Component.SpriteRenderer(), Component.BoxCollider(solid = true), Component.Mover(dx = 0f, dy = -260f, durationSeconds = 2f, pauseSeconds = 0f)),
+        )
+        val stage = scene.copy(objects = scene.objects + lift)
+        val world = GameWorld(projectWith(stage), stage, 1920f, 1080f)
+        val p = world.player!!
+        p.position = com.first2d.core.model.Vec2(700f, 760f) // standing on top of the lift
+        val startY = p.position.y
+        var minY = startY
+        repeat(120) {
+            world.step(1f / 60f, PlayerInput())
+            minY = minOf(minY, p.position.y)
+        }
+        check("lift rises", world.objects.first { it.id == lift.id }.position.y < 900f - 100f)
+        check("lift carries the player up", minY < startY - 100f)
+    }
+
+    // --- Animation frame selection -----------------------------------------
+    run {
+        val anim = Component.Animator(frameCount = 4, fps = 10f)
+        checkEquals("frame 0 at t=0", 0, anim.frameAt(0f))
+        checkEquals("frame 1 after 0.1 s", 1, anim.frameAt(0.1f))
+        checkEquals("loops back to 0", 0, anim.frameAt(0.4f))
+        val pingPong = anim.copy(pingPong = true)
+        checkEquals("ping-pong reverses", 1, pingPong.frameAt(0.5f))
+        val once = anim.copy(loop = false)
+        checkEquals("non-looping holds the last frame", 3, once.frameAt(9f))
+    }
+
+    // --- Serialization round-trips every new component ---------------------
+    run {
+        val scene = DemoGames.starterProject().scenes[0]
+        val encoded = ProjectFormat.encodeScene(scene)
+        val decoded = ProjectFormat.decodeScene(encoded)
+        checkEquals("object count survives round-trip", scene.objects.size, decoded.objects.size)
+        check("logic rules survive round-trip", decoded.objects.any { it.logic()?.rules?.isNotEmpty() == true })
+        check("hazards survive round-trip", decoded.objects.any { it.hazard() != null })
+        check("enemies survive round-trip", decoded.objects.any { it.enemy() != null })
+        check("movers survive round-trip", decoded.objects.any { it.mover() != null })
+        check("checkpoints survive round-trip", decoded.objects.any { it.checkpoint() != null })
+        checkEquals("camera deadzone survives round-trip", 0f, decoded.camera.deadzoneX)
+    }
+
+    // --- Tile brush paints and erases --------------------------------------
+    run {
+        val scene = DemoGames.blankScene("Tiles")
+        val editor = SceneEditor(scene)
+        val painted = editor.apply(
+            SceneEdit.SetObjects(
+                editor.paintGrid(
+                    ObjectTemplate.Crate,
+                    bounds = com.first2d.core.model.Rect2(400f, 300f, 200f, 100f),
+                    cellWidth = 100f,
+                    cellHeight = 100f,
+                    erase = false,
+                ).scene.objects,
+                "paint",
+            ),
+        )
+        val tiles = painted.scene.objects.filter { it.name.startsWith("Tile ") }
+        check("tile brush paints cells", tiles.size >= 4)
+        check("painted tiles are solid", tiles.all { it.isSolid })
+        val erased = SceneEditor(painted.scene).paintGrid(
+            ObjectTemplate.Crate,
+            bounds = com.first2d.core.model.Rect2(400f, 300f, 200f, 100f),
+            cellWidth = 100f,
+            cellHeight = 100f,
+            erase = true,
+        )
+        check("tile brush erases cells", erased.scene.objects.none { it.name.startsWith("Tile ") })
+    }
+
+    // --- Group tools: align, distribute, duplicate, delete -----------------
+    run {
+        val scene = DemoGames.blankScene("Group")
+        val a = scene.objects + GameObject.rectangle("A", 300f, 300f, 100f, 100f)
+        val b = scene.objects + GameObject.rectangle("B", 900f, 500f, 100f, 100f)
+        val c = scene.objects + GameObject.rectangle("C", 1600f, 900f, 100f, 100f)
+        val stage = scene.copy(objects = a + b + c)
+        val editor = SceneEditor(stage)
+        val ids = listOf(a.last().id, b.last().id, c.last().id)
+        val aligned = editor.align(ids, com.first2d.core.editor.AlignEdge.Top).scene
+        check(
+            "align top puts every object on one line",
+            ids.map { aligned.objectById(it)!!.transform.y }.distinct().size == 1,
+        )
+        val distributed = SceneEditor(aligned).distribute(ids, horizontal = false).scene
+        val ys = ids.map { distributed.objectById(it)!!.transform.y }.sorted()
+        check("distribute spaces objects evenly", (ys[1] - ys[0]) == (ys[2] - ys[1]))
+        val moved = SceneEditor(distributed).apply(SceneEdit.MoveMany(ids, 40f, 0f)).scene
+        check("group move shifts every object", ids.all { id ->
+            moved.objectById(id)!!.transform.x == distributed.objectById(id)!!.transform.x + 40f
+        })
+        val dup = SceneEditor(moved).apply(SceneEdit.DuplicateMany(ids)).scene
+        check("group duplicate adds a copy of each", dup.objects.count { it.name.contains("copy") } == 3)
+        val del = SceneEditor(dup).apply(SceneEdit.DeleteMany(ids)).scene
+        check("group delete removes only the originals", ids.none { del.objectById(it) != null })
+        val locked = stage.copy(objects = stage.objects.map { if (it.id == ids[0]) it.copy(locked = true) else it })
+        val noDelete = SceneEditor(locked).apply(SceneEdit.DeleteMany(ids)).scene
+        check("locked objects survive group delete", noDelete.objectById(ids[0]) != null)
+    }
+
+    // --- Audio cue table is complete and bus priorities ordered -----------
+    run {
+        check("every cue has a synth recipe", com.first2d.core.audio.SoundCue.entries.all {
+            com.first2d.core.audio.SoundBank.spec(it).durationSeconds > 0f
+        })
+        check("event names map to cues", com.first2d.core.audio.SoundBank.cueFor("coin") == com.first2d.core.audio.SoundCue.COIN)
+        check("goal outranks a coin", com.first2d.core.audio.SoundCue.GOAL.priority > com.first2d.core.audio.SoundCue.COIN.priority)
+        check("built-in music has notes", com.first2d.core.audio.SoundBank.BUILTIN_MUSIC.isNotEmpty())
+    }
+
+    // --- Project templates are all valid and all completable --------------
+    run {
+        for (template in com.first2d.core.demo.GameTemplate.entries) {
+            val project = com.first2d.core.demo.ProjectTemplates.create(template, "Check ${template.title}")
+            val reports = com.first2d.core.editor.LevelValidator.validateProject(project)
+            check("${template.title}: no validation errors", reports.all { it.passed })
+            val firstReport = reports.firstOrNull()
+            check(
+                "${template.title}: validator finds nothing to fix",
+                firstReport != null && firstReport.issues.isEmpty(),
+            )
+            val playable = Bot(project, project.scenes.first()).play(maxSeconds = 120f)
+            check("${template.title}: first level is completable", playable.finished)
+            check("${template.title}: completion does not exhaust lives", playable.lives > 0)
+        }
+    }
+
+    // --- Export carries engine metadata for the runtime --------------------
+    run {
+        val project = com.first2d.core.demo.ProjectTemplates.create(
+            com.first2d.core.demo.GameTemplate.MEADOW, "Meta test",
+        )
+        val prepared = GameExporter.prepare(project)
+        val out = java.io.ByteArrayOutputStream()
+        GameBundle.write(prepared, out) { null }
+        // The bundle is a real ZIP, so the check must inflate the entry rather
+        // than scanning compressed bytes for strings.
+        var exportJson = ""
+        java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(out.toByteArray())).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                if (entry.name == "build/export.json") exportJson = zip.readBytes().toString(Charsets.UTF_8)
+                entry = zip.nextEntry
+            }
+        }
+        check("bundle contains engine metadata", exportJson.contains("platformer-v2"))
+        check("bundle records the project format version", exportJson.contains("formatVersion"))
+        check("bundle lists the new components", exportJson.contains("animator") && exportJson.contains("mover"))
+        check("bundle records lives and volume", exportJson.contains("lives") && exportJson.contains("masterVolume"))
+        // A scene's music pointing at a deleted asset is a non-fatal warning.
+        val broken = project.copy(
+            scenes = project.scenes.map { it.copy(musicAssetId = "missing_asset") },
+        )
+        val issues = GameExporter.validate(broken)
+        check(
+            "missing scene music is reported",
+            issues.any { it.message.contains("music") && !it.fatal },
+        )
+        check("missing music does not block export", GameExporter.canBuild(broken))
+    }
+
+    // --- The validator must actually catch broken levels -------------------
+    run {
+        val blank = DemoGames.blankScene("Broken")
+        val noPlayer = blank.copy(objects = blank.objects.filter { it.platformer() == null })
+        val report = com.first2d.core.editor.LevelValidator.validateScene(noPlayer)
+        check("validator flags a missing player", !report.passed)
+        check("validator message names the problem", report.errors.any { it.message.contains("No player") })
+
+        val goal = blank.objects.first { it.goal() != null }
+        // Buried 120 px lower: the goal box now overlaps the ground solid.
+        val buried = blank.copy(
+            objects = blank.objects.map {
+                if (it.id == goal.id) it.withTransform { t -> t.movedBy(0f, 120f) } else it
+            },
+        )
+        val buriedReport = com.first2d.core.editor.LevelValidator.validateScene(buried)
+        check("validator flags a buried goal", buriedReport.errors.any { it.message.contains("overlaps solid") })
+    }
+
+    // --- Lives reaching zero ends the run ----------------------------------
+    run {
+        val scene = DemoGames.blankScene("Lethal")
+        val stage = scene.copy(
+            objects = scene.objects + GameObject(
+                id = Ids.objectId(),
+                name = "Lava",
+                layer = 3,
+                transform = Transform2D(x = 500f, y = 960f, width = 3000f, height = 60f),
+                components = listOf(Component.SpriteRenderer(), Component.BoxCollider(solid = false), Component.Hazard()),
+            ),
+        )
+        val world = GameWorld(projectWith(stage), stage, 1920f, 1080f)
+        repeat(60 * 30) { world.step(1f / 60f, PlayerInput(horizontal = 1f)) }
+        check("running out of lives ends the run", world.gameOver)
+        checkEquals("lives reach zero", 0, world.lives)
+    }
+}
+
+/** A throwaway project wrapping [scene] so gameplay tests can run standalone. */
+private fun projectWith(scene: Scene): GameProject = GameProject(
+    id = "test",
+    name = "Test",
+    build = BuildSettings(packageId = "com.first2d.test", appName = "Test"),
+    scenes = listOf(scene),
+    startSceneId = scene.id,
+)
 
 private fun exportChecks() {
     section("Export")

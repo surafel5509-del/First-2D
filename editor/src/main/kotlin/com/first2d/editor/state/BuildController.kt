@@ -105,6 +105,19 @@ class BuildController(
                 for (issue in issues) {
                     append(if (issue.fatal) ConsoleLevel.Error else ConsoleLevel.Warning, issue.message)
                 }
+                // Level review: report design problems in the same log the user
+                // already reads, warning but not blocking the export.
+                currentStep = "Reviewing levels"
+                progress = 0.25f
+                val reports = com.first2d.core.editor.LevelValidator.validateProject(project)
+                for (report in reports) {
+                    for (issue in report.errors) append(ConsoleLevel.Error, "${report.sceneName}: ${issue.message}")
+                    for (issue in report.warnings) append(ConsoleLevel.Warning, "${report.sceneName}: ${issue.message}")
+                }
+                val designErrors = reports.sumOf { it.errors.size }
+                if (designErrors > 0) {
+                    append(ConsoleLevel.Warning, "$designErrors level design error(s); the bundle will still build")
+                }
                 prepared = GameExporter.prepare(project)
                 append(ConsoleLevel.Success, "Validated ${prepared.sceneCount} scene(s), ${prepared.assets.size} asset(s)")
             } catch (e: ExportException) {

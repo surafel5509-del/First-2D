@@ -35,7 +35,13 @@ import androidx.compose.ui.unit.sp
 import com.first2d.core.editor.SceneEdit
 import com.first2d.core.model.Component
 import com.first2d.core.model.GameObject
+import com.first2d.core.model.animator
+import com.first2d.core.model.checkpoint
 import com.first2d.core.model.collider
+import com.first2d.core.model.enemy
+import com.first2d.core.model.hazard
+import com.first2d.core.model.logic
+import com.first2d.core.model.mover
 import com.first2d.core.model.collectible
 import com.first2d.core.model.goal
 import com.first2d.core.model.platformer
@@ -51,6 +57,7 @@ import com.first2d.editor.design.IconButtonF2
 import com.first2d.editor.design.IconTile
 import com.first2d.editor.design.MenuRow
 import com.first2d.editor.design.NumberField
+import com.first2d.editor.design.MenuRow as MenuRowF2
 import com.first2d.editor.design.PanelTitle
 import com.first2d.editor.design.PrimaryButton
 import com.first2d.editor.design.PropertyRow
@@ -281,6 +288,12 @@ private fun ObjectProperties(state: EditorState, obj: GameObject, onDelete: () -
     val controller = obj.platformer()
     val collectible = obj.collectible()
     val goal = obj.goal()
+    val animatorComp = obj.animator()
+    val enemyComp = obj.enemy()
+    val hazardComp = obj.hazard()
+    val checkpointComp = obj.checkpoint()
+    val moverComp = obj.mover()
+    val logicComp = obj.logic()
 
     Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
         // Identity header.
@@ -289,6 +302,10 @@ private fun ObjectProperties(state: EditorState, obj: GameObject, onDelete: () -
                 IconTile(
                     when {
                         controller != null -> F2Icon.Touch
+                        enemyComp != null -> F2Icon.Bolt
+                        hazardComp != null -> F2Icon.Warning
+                        checkpointComp != null -> F2Icon.Location
+                        moverComp != null -> F2Icon.Restart
                         collectible != null -> F2Icon.Star
                         goal != null -> F2Icon.Location
                         collider?.solid == true -> F2Icon.Box
@@ -380,8 +397,78 @@ private fun ObjectProperties(state: EditorState, obj: GameObject, onDelete: () -
             }
         }
 
+        // --- Animation ------------------------------------------------------
+        if (animatorComp != null) {
+            var animOpen by remember { mutableStateOf(true) }
+            SectionHeader("Animator", F2Icon.Play, animOpen, { animOpen = !animOpen }, accent = Color(0xFF6AC7A8))
+            Collapsible(animOpen) {
+                PropertyRow("Frames") {
+                    NumberField(
+                        value = animatorComp.frameCount.toFloat(),
+                        onValueChange = { v ->
+                            state.edit(
+                                SceneEdit.AddComponent(obj.id, animatorComp.copy(frameCount = v.toInt().coerceIn(1, 64))),
+                                recordHistory = false,
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("of ${animatorComp.columns * animatorComp.rows}", style = MaterialTheme.typography.labelSmall, color = f2d.textTertiary)
+                }
+                PropertyRow("Sheet") {
+                    NumberField(
+                        value = animatorComp.columns.toFloat(),
+                        onValueChange = { v ->
+                            state.edit(SceneEdit.AddComponent(obj.id, animatorComp.copy(columns = v.toInt().coerceIn(1, 16))), recordHistory = false)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("×", style = MaterialTheme.typography.labelSmall, color = f2d.textTertiary)
+                    Spacer(Modifier.width(4.dp))
+                    NumberField(
+                        value = animatorComp.rows.toFloat(),
+                        onValueChange = { v ->
+                            state.edit(SceneEdit.AddComponent(obj.id, animatorComp.copy(rows = v.toInt().coerceIn(1, 16))), recordHistory = false)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                PropertyRow("Speed") {
+                    NumberField(
+                        value = animatorComp.fps,
+                        onValueChange = { v ->
+                            state.edit(SceneEdit.AddComponent(obj.id, animatorComp.copy(fps = v.coerceIn(0.5f, 60f))), recordHistory = false)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("fps", style = MaterialTheme.typography.labelSmall, color = f2d.textTertiary)
+                }
+                PropertyRow("Loop") {
+                    SwitchF2(checked = animatorComp.loop, onCheckedChange = { on ->
+                        state.edit(SceneEdit.AddComponent(obj.id, animatorComp.copy(loop = on)), recordHistory = false)
+                    })
+                }
+                PropertyRow("Ping-pong") {
+                    SwitchF2(checked = animatorComp.pingPong, onCheckedChange = { on ->
+                        state.edit(SceneEdit.AddComponent(obj.id, animatorComp.copy(pingPong = on)), recordHistory = false)
+                    })
+                }
+                HintText(
+                    "Point the Sprite Renderer at a sheet image; the animator picks the cell.",
+                    modifier = Modifier.padding(horizontal = Space.md, vertical = 4.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+                Divider()
+            }
+        }
+
         // --- Behaviours -----------------------------------------------------
-        if (controller != null || collectible != null || goal != null) {
+        if (controller != null || collectible != null || goal != null || enemyComp != null ||
+            hazardComp != null || checkpointComp != null || moverComp != null || logicComp != null
+        ) {
             SectionHeader("Behaviour", F2Icon.Bolt, behaviourExpanded, { behaviourExpanded = !behaviourExpanded }, accent = f2d.warning)
             Collapsible(behaviourExpanded) {
                 if (controller != null) {
@@ -466,7 +553,127 @@ private fun ObjectProperties(state: EditorState, obj: GameObject, onDelete: () -
                         modifier = Modifier.padding(horizontal = Space.md, vertical = 4.dp),
                     )
                 }
+                if (enemyComp != null) {
+                    PropertyRow("Patrol speed") {
+                        NumberField(
+                            value = enemyComp.speed,
+                            onValueChange = { v ->
+                                state.edit(SceneEdit.AddComponent(obj.id, enemyComp.copy(speed = v.coerceIn(0f, 1200f))), recordHistory = false)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    PropertyRow("Patrol width") {
+                        NumberField(
+                            value = enemyComp.patrolWidth,
+                            onValueChange = { v ->
+                                state.edit(SceneEdit.AddComponent(obj.id, enemyComp.copy(patrolWidth = v.coerceIn(0f, 4000f))), recordHistory = false)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    PropertyRow("Flying") {
+                        SwitchF2(checked = enemyComp.flying, onCheckedChange = { on ->
+                            state.edit(SceneEdit.AddComponent(obj.id, enemyComp.copy(flying = on)), recordHistory = false)
+                        })
+                    }
+                    PropertyRow("Stompable") {
+                        SwitchF2(checked = enemyComp.stompable, onCheckedChange = { on ->
+                            state.edit(SceneEdit.AddComponent(obj.id, enemyComp.copy(stompable = on)), recordHistory = false)
+                        })
+                    }
+                    PropertyRow("Damage") {
+                        NumberField(
+                            value = enemyComp.damage.toFloat(),
+                            onValueChange = { v ->
+                                state.edit(SceneEdit.AddComponent(obj.id, enemyComp.copy(damage = v.toInt().coerceIn(0, 9))), recordHistory = false)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                if (hazardComp != null) {
+                    PropertyRow("Damage") {
+                        NumberField(
+                            value = hazardComp.damage.toFloat(),
+                            onValueChange = { v ->
+                                state.edit(SceneEdit.AddComponent(obj.id, hazardComp.copy(damage = v.toInt().coerceIn(0, 9))), recordHistory = false)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    HintText(
+                        "Hazards cost a life and respawn the player at the last checkpoint.",
+                        modifier = Modifier.padding(horizontal = Space.md, vertical = 4.dp),
+                    )
+                }
+                if (checkpointComp != null) {
+                    var label by remember(checkpointComp.label) { mutableStateOf(checkpointComp.label) }
+                    PropertyRow("Label") {
+                        TextFieldF2(
+                            value = label,
+                            onValueChange = { value ->
+                                label = value
+                                state.edit(
+                                    SceneEdit.AddComponent(obj.id, checkpointComp.copy(label = value.ifBlank { "Checkpoint" })),
+                                    recordHistory = false,
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                            textStyle = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                if (moverComp != null) {
+                    PropertyRow("Travel X") {
+                        NumberField(
+                            value = moverComp.dx,
+                            onValueChange = { v -> state.edit(SceneEdit.AddComponent(obj.id, moverComp.copy(dx = v)), recordHistory = false) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    PropertyRow("Travel Y") {
+                        NumberField(
+                            value = moverComp.dy,
+                            onValueChange = { v -> state.edit(SceneEdit.AddComponent(obj.id, moverComp.copy(dy = v)), recordHistory = false) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    PropertyRow("Duration") {
+                        NumberField(
+                            value = moverComp.durationSeconds,
+                            onValueChange = { v ->
+                                state.edit(SceneEdit.AddComponent(obj.id, moverComp.copy(durationSeconds = v.coerceIn(0.2f, 30f))), recordHistory = false)
+                            },
+                            decimals = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("s", style = MaterialTheme.typography.labelSmall, color = f2d.textTertiary)
+                    }
+                    PropertyRow("Pause") {
+                        NumberField(
+                            value = moverComp.pauseSeconds,
+                            onValueChange = { v ->
+                                state.edit(SceneEdit.AddComponent(obj.id, moverComp.copy(pauseSeconds = v.coerceIn(0f, 10f))), recordHistory = false)
+                            },
+                            decimals = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("s", style = MaterialTheme.typography.labelSmall, color = f2d.textTertiary)
+                    }
+                }
                 Spacer(Modifier.height(6.dp))
+                Divider()
+            }
+        }
+
+        if (logicComp != null) {
+            var logicOpen by remember { mutableStateOf(true) }
+            SectionHeader("Visual logic", F2Icon.Node, logicOpen, { logicOpen = !logicOpen }, accent = Color(0xFF7CC6F0))
+            Collapsible(logicOpen) {
+                LogicEditor(state, obj)
                 Divider()
             }
         }
@@ -775,6 +982,76 @@ private fun AddComponentDialog(state: EditorState, obj: GameObject, onDismiss: (
                 },
                 enabled = !hasGoal,
                 subtitle = "Ends the level or loads the next scene",
+            )
+            MenuRow(
+                "Animator",
+                F2Icon.Play,
+                {
+                    state.edit(SceneEdit.AddComponent(obj.id, Component.Animator()))
+                    onDismiss()
+                },
+                enabled = obj.animator() == null,
+                subtitle = "Sprite-sheet animation",
+            )
+            MenuRow(
+                "Enemy",
+                F2Icon.Bolt,
+                {
+                    state.edit(SceneEdit.AddComponent(obj.id, Component.Enemy()))
+                    if (obj.collider() == null) {
+                        state.edit(SceneEdit.AddComponent(obj.id, Component.BoxCollider(solid = false, trigger = "enemy")))
+                    }
+                    onDismiss()
+                },
+                enabled = obj.enemy() == null,
+                subtitle = "Walker or flyer that hurts on contact",
+            )
+            MenuRow(
+                "Hazard",
+                F2Icon.Warning,
+                {
+                    state.edit(SceneEdit.AddComponent(obj.id, Component.Hazard()))
+                    if (obj.collider() == null) {
+                        state.edit(SceneEdit.AddComponent(obj.id, Component.BoxCollider(solid = false, trigger = "hazard")))
+                    }
+                    onDismiss()
+                },
+                enabled = obj.hazard() == null,
+                subtitle = "Spikes, lava, saws — costs a life",
+            )
+            MenuRow(
+                "Checkpoint",
+                F2Icon.Location,
+                {
+                    state.edit(SceneEdit.AddComponent(obj.id, Component.Checkpoint()))
+                    if (obj.collider() == null) {
+                        state.edit(SceneEdit.AddComponent(obj.id, Component.BoxCollider(solid = false, trigger = "checkpoint")))
+                    }
+                    onDismiss()
+                },
+                enabled = obj.checkpoint() == null,
+                subtitle = "Sets where the player respawns",
+            )
+            MenuRow(
+                "Mover",
+                F2Icon.Restart,
+                {
+                    state.edit(SceneEdit.AddComponent(obj.id, Component.Mover()))
+                    onDismiss()
+                },
+                enabled = obj.mover() == null,
+                subtitle = "Moving platform / lift",
+            )
+            MenuRow(
+                "Visual logic",
+                F2Icon.Node,
+                {
+                    state.edit(SceneEdit.AddComponent(obj.id, Component.Logic(listOf(Component.LogicRule()))))
+                    state.info("Add a rule: when X happens, enable/disable another object")
+                    onDismiss()
+                },
+                enabled = obj.logic() == null,
+                subtitle = "Event rules without code",
             )
         }
     }

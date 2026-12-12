@@ -106,6 +106,18 @@ object GameBundle {
                     "sceneCount" to Json.of(prepared.scenes.size),
                     "assetCount" to Json.of(prepared.assets.size),
                     "warnings" to Json.arrOfStrings(assetWarnings),
+                    // Engine features the runtime must support to play this game.
+                    "engine" to Json.obj(
+                        "format" to Json.of("first2d.project"),
+                        "formatVersion" to Json.of(ProjectFormat.FORMAT_VERSION),
+                        "physics" to Json.of("platformer-v2"),
+                        "components" to Json.arrOfStrings(
+                            com.first2d.core.model.Component.TYPES,
+                        ),
+                        "lives" to Json.of(prepared.settings.lives),
+                        "timeLimit" to Json.of(prepared.settings.levelTimeLimit),
+                        "masterVolume" to Json.of(prepared.settings.masterVolume),
+                    ),
                     "producedBy" to Json.of("First2D editor"),
                 ),
             ),

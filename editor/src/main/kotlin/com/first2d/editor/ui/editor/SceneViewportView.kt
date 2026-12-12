@@ -10,6 +10,10 @@ import com.first2d.core.model.AssetInfo
 import com.first2d.core.model.GameObject
 import com.first2d.core.model.Scene
 import com.first2d.core.model.Vec2
+import com.first2d.core.model.animator
+import com.first2d.core.model.checkpoint
+import com.first2d.core.model.collectible
+import com.first2d.core.model.goal
 import com.first2d.core.play.PlaySession
 import com.first2d.core.play.PlayerInput
 import com.first2d.editor.state.Tool
@@ -38,11 +42,30 @@ data class ViewportSnapshot(
     val showColliders: Boolean,
     val tool: Tool,
     val playing: Boolean,
+    /** Extra selected objects for multi-select outlines. */
+    val extraSelectionIds: List<String> = emptyList(),
+    /** Show the baked 2D lighting pass in the editor preview. */
+    val showLighting: Boolean = false,
+    /** Tile brush cell size (world units) for the drag preview. */
+    val tileCellSize: Float = 64f,
+    /** True when the brush erases instead of painting. */
+    val tileErase: Boolean = false,
 )
 
 /** Gesture callbacks the viewport reports back to the editor state. */
 interface ViewportCallbacks {
     fun onSelect(objectId: String?)
+    /** Tap with the multi-select tool: add/remove one object. */
+    fun onToggleSelect(objectId: String) = onSelect(objectId)
+    /** Drags every selected object by a world delta. */
+    fun onMoveSelection(dxWorld: Float, dyWorld: Float, start: Boolean, end: Boolean) =
+        onMoveObject(selectedAnchorId, dxWorld, dyWorld, start, end)
+    /** Tile brush finished a drag: paint the rectangle with [cellSize] cells. */
+    fun onPaintTiles(bounds: com.first2d.core.model.Rect2, cellSize: Float, erase: Boolean) = Unit
+    /** Anchor object for group drags (the object under the finger). */
+    var selectedAnchorId: String
+        get() = ""
+        set(_) {}
     fun onMoveObject(objectId: String, dxWorld: Float, dyWorld: Float, start: Boolean, end: Boolean)
     fun onCameraChanged(camera: Vec2, zoom: Float)
     fun onTapEmpty(world: Vec2)
@@ -129,6 +152,8 @@ class SceneViewportView(
     private var pinchFocus = Vec2.ZERO
     private var panningCamera = false
     private var downWorld = Vec2.ZERO
+    private var brushStart: Vec2? = null
+    private var brushCurrent: Vec2? = null
 
     // Play clock.
     private var playClockRunning = false
@@ -198,7 +223,14 @@ class SceneViewportView(
         painter.drawWorldBounds(canvas, view, scene)
 
         for (obj in scene.objects.filter { it.visible }.sortedWith(compareBy({ it.layer }, { it.id }))) {
-            painter.drawObject(canvas, view, obj)
+            painter.drawObject(
+                canvas, view, obj,
+                animationFrame = obj.animator()?.frameAt(editorClock) ?: 0,
+            )
+        }
+
+        if (snap.showLighting) {
+            painter.drawLighting(canvas, view, sceneLights(scene, editorClock))
         }
 
         if (snap.showColliders) {
@@ -206,6 +238,77 @@ class SceneViewportView(
         }
 
         snap.selectionId?.let { id -> scene.objectById(id)?.let { painter.drawSelection(canvas, view, it) } }
+        for (id in snap.extraSelectionIds) {
+            scene.objectById(id)?.let { painter.drawSelection(canvas, view, it) }
+        }
+
+        val bStart = brushStart
+        val bCurrent = brushCurrent
+        if (bStart != null && bCurrent != null) {
+            drawTileBrushPreview(canvas, view, bStart, bCurrent, snap.tileCellSize, snap.tileErase)
+        }
+    }
+
+    /** Cell grid preview for the tile brush, drawn under the finger drag. */
+    private fun drawTileBrushPreview(
+        canvas: Canvas,
+        view: WorldView,
+        start: Vec2,
+        end: Vec2,
+        cellSize: Float,
+        erase: Boolean,
+    ) {
+        val cell = cellSize.coerceAtLeast(8f)
+        val left = min(start.x, end.x)
+        val top = min(start.y, end.y)
+        val right = max(start.x, end.x)
+        val bottom = max(start.y, end.y)
+        val cellPx = view.worldLengthToScreen(cell).coerceAtLeast(3f)
+        val tl = view.worldToScreen(Vec2(left, top))
+        val br = view.worldToScreen(Vec2(right, bottom))
+        val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (erase) android.graphics.Color.argb(70, 255, 110, 110)
+            else android.graphics.Color.argb(70, 120, 200, 255)
+        }
+        val grid = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.argb(150, 200, 230, 255)
+            strokeWidth = 1f
+        }
+        canvas.drawRect(tl.x, tl.y, br.x, br.y, fill)
+        var x = tl.x
+        while (x <= br.x + 0.5f) {
+            canvas.drawLine(x, tl.y, x, br.y, grid)
+            x += cellPx
+        }
+        var y = tl.y
+        while (y <= br.y + 0.5f) {
+            canvas.drawLine(tl.x, y, br.x, y, grid)
+            y += cellPx
+        }
+    }
+
+    /** Seconds since an arbitrary epoch; drives the editor's animation preview. */
+    private val editorClock: Float get() = ((System.nanoTime() / 1_000_000L) % 1_000_000L) / 1000f
+
+    /**
+     * A scene's light sources for the lighting pass. Goals and checkpoints act
+     * as authored lamps; coins twinkle. Keeping this in one place means play
+     * mode and the editor preview show the same lighting.
+     */
+    private fun sceneLights(scene: Scene, time: Float): List<com.first2d.renderer.Light> {
+        val lights = ArrayList<com.first2d.renderer.Light>()
+        for (obj in scene.objects) {
+            if (!obj.visible) continue
+            when {
+                obj.goal() != null -> lights += com.first2d.renderer.Light(obj.transform.position, 430f, 1f)
+                obj.checkpoint() != null -> lights += com.first2d.renderer.Light(obj.transform.position, 340f, 0.85f)
+                obj.collectible() != null -> {
+                    val pulse = 0.7f + 0.2f * kotlin.math.sin(time * 2.4f)
+                    lights += com.first2d.renderer.Light(obj.transform.position, 150f, pulse)
+                }
+            }
+        }
+        return lights
     }
 
     private fun drawPlay(canvas: Canvas, session: PlaySession) {
@@ -233,7 +336,18 @@ class SceneViewportView(
             } else {
                 renderPos
             }
-            painter.drawObject(canvas, view, obj, position = position, scale = rt.renderScale())
+            painter.drawObject(
+                canvas, view, obj,
+                position = position,
+                scale = rt.renderScale(),
+                animationFrame = rt.animationFrame(),
+            )
+        }
+
+        if (world.particles.isNotEmpty()) painter.drawParticles(canvas, view, world.particles)
+        if (world.initialScene.camera.let { true }) {
+            // Lighting is part of the game's look in play mode.
+            painter.drawLighting(canvas, view, sceneLights(world.scene, world.elapsedSeconds), ambient = 0.42f)
         }
 
         if (playDebug) {
@@ -273,16 +387,29 @@ class SceneViewportView(
                 draggedDistance = 0f
                 panningCamera = false
                 isPinching = false
-                if (snapshot.tool == Tool.Select) {
+                if (snapshot.tool == Tool.Tile) {
+                    brushStart = downWorld
+                    brushCurrent = downWorld
+                    invalidate()
+                } else if (snapshot.tool == Tool.Select || snapshot.tool == Tool.Multi) {
                     val hit = hitTest(scene, downWorld)
-                    if (hit != null && hit.id != snapshot.selectionId) {
-                        callbacks.onSelect(hit.id)
-                    }
-                    if (hit != null && !hit.locked) {
-                        draggingObjectId = hit.id
-                        callbacks.onMoveObject(hit.id, 0f, 0f, start = true, end = false)
-                    } else if (hit == null) {
-                        callbacks.onSelect(null)
+                    if (snapshot.tool == Tool.Multi) {
+                        if (hit != null) callbacks.onToggleSelect(hit.id) else callbacks.onSelect(null)
+                    } else {
+                        if (hit != null && hit.id !in snapshot.extraSelectionIds && hit.id != snapshot.selectionId) {
+                            callbacks.onSelect(hit.id)
+                        }
+                        if (hit != null && !hit.locked) {
+                            draggingObjectId = hit.id
+                            val group = snapshot.extraSelectionIds.isNotEmpty()
+                            if (group) {
+                                callbacks.onMoveSelection(0f, 0f, start = true, end = false)
+                            } else {
+                                callbacks.onMoveObject(hit.id, 0f, 0f, start = true, end = false)
+                            }
+                        } else if (hit == null) {
+                            callbacks.onSelect(null)
+                        }
                     }
                 }
             }
@@ -298,7 +425,10 @@ class SceneViewportView(
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (isPinching && event.pointerCount >= 2) {
+                if (snapshot.tool == Tool.Tile && brushStart != null && !isPinching) {
+                    brushCurrent = view.screenToWorld(Vec2(event.x, event.y))
+                    invalidate()
+                } else if (isPinching && event.pointerCount >= 2) {
                     val distance = pointerDistance(event)
                     if (pinchStartDistance > 1f) {
                         val factor = distance / pinchStartDistance
@@ -333,7 +463,11 @@ class SceneViewportView(
                             dy = snapped.y - obj.transform.y
                         }
                         if (dx != 0f || dy != 0f) {
-                            callbacks.onMoveObject(draggingObjectId!!, dx, dy, start = false, end = false)
+                            if (snapshot.extraSelectionIds.isNotEmpty()) {
+                                callbacks.onMoveSelection(dx, dy, start = false, end = false)
+                            } else {
+                                callbacks.onMoveObject(draggingObjectId!!, dx, dy, start = false, end = false)
+                            }
                         }
                         lastTouchX = event.x
                         lastTouchY = event.y
@@ -360,8 +494,23 @@ class SceneViewportView(
             }
 
             MotionEvent.ACTION_UP -> {
-                if (draggingObjectId != null) {
-                    callbacks.onMoveObject(draggingObjectId!!, 0f, 0f, start = false, end = true)
+                if (snapshot.tool == Tool.Tile && brushStart != null) {
+                    val start = brushStart!!
+                    val end = view.screenToWorld(Vec2(event.x, event.y))
+                    val rect = com.first2d.core.model.Rect2(
+                        min(start.x, end.x), min(start.y, end.y),
+                        abs(end.x - start.x).coerceAtLeast(8f), abs(end.y - start.y).coerceAtLeast(8f),
+                    )
+                    callbacks.onPaintTiles(rect, snapshot.tileCellSize, snapshot.tileErase)
+                    brushStart = null
+                    brushCurrent = null
+                    invalidate()
+                } else if (draggingObjectId != null) {
+                    if (snapshot.extraSelectionIds.isNotEmpty()) {
+                        callbacks.onMoveSelection(0f, 0f, start = false, end = true)
+                    } else {
+                        callbacks.onMoveObject(draggingObjectId!!, 0f, 0f, start = false, end = true)
+                    }
                     draggingObjectId = null
                 } else if (draggedDistance < 12f && snapshot.tool != Tool.Pan) {
                     val world = view.screenToWorld(Vec2(event.x, event.y))
@@ -375,8 +524,17 @@ class SceneViewportView(
             }
 
             MotionEvent.ACTION_CANCEL -> {
+                if (brushStart != null) {
+                    brushStart = null
+                    brushCurrent = null
+                    invalidate()
+                }
                 if (draggingObjectId != null) {
-                    callbacks.onMoveObject(draggingObjectId!!, 0f, 0f, start = false, end = true)
+                    if (snapshot.extraSelectionIds.isNotEmpty()) {
+                        callbacks.onMoveSelection(0f, 0f, start = false, end = true)
+                    } else {
+                        callbacks.onMoveObject(draggingObjectId!!, 0f, 0f, start = false, end = true)
+                    }
                     draggingObjectId = null
                 }
             }

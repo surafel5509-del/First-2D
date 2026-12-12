@@ -23,7 +23,9 @@ services (Activity, pickers, files, sharing).
 | `Vec2`, `Rect2`, `F2Color`, `Transform2D` | Math/colour primitives; `F2Color` avoids `android.graphics.Color` so the core stays Android-free |
 | `Scene`, `SceneCamera` | A level: size, sky colours, camera, ordered `GameObject` list, optional next scene |
 | `GameObject` | Stable id, name, layer, visibility/lock, `Transform2D`, component list |
-| `Component` (sealed) | `SpriteRenderer`, `BoxCollider`, `PlatformerController`, `Collectible`, `Goal` |
+| `Component` (sealed) | `SpriteRenderer`, `BoxCollider`, `PlatformerController`, `Collectible`, `Goal`, `Animator`, `Enemy`, `Hazard`, `Checkpoint`, `Mover`, `Logic` |
+| `LogicRule` | Declarative "when *trigger*, do *action* to *target object*" rule, gated by a coin threshold |
+| `GameSettings` | Lives, time limit, master volume, play preferences |
 | `GameProject` | Project name, scenes, assets, start scene, `GameSettings`, `BuildSettings` |
 | `AssetInfo` | Imported file (`assets/...`) or builtin art (`builtin:...`) |
 
@@ -74,6 +76,18 @@ human message. Consequences:
   per scene, component uniqueness, grid snapping, name de-duplication).
 
 `ObjectTemplate` is the "+ Add" palette; it produces ready-made game objects.
+Structural bulk edits live beside it: `SceneEditor.align`, `distribute`, `duplicateMany`,
+`deleteMany`, `moveMany` and `paintGrid` (tile brush with an inclusive cell rectangle), all
+returning one `Scene` + message so a group action is one undo step.
+
+### 1.4b Level validation (`com.first2d.core.editor.LevelValidator`)
+
+Design-level review that no structural rule can express: missing player/goal, goal buried
+inside solid geometry, more than one player, coins above jump height, logic rules pointing
+at deleted objects, objects outside world bounds, hazards without colliders and scenes
+with no solids. `validate(scene)` and `validateProject(project)` return `Report`s
+(`errors`, `warnings`, `infos`, human `summary`). It runs from the toolbox, and again
+inside export so a shipped bundle has been reviewed.
 
 ### 1.5 Runtime (`com.first2d.core.play`)
 
@@ -86,6 +100,20 @@ human message. Consequences:
   move Y, resolve; grounded/head-bump detection). Triggers are overlap-tested separately.
   Collectibles and goals emit `PlayEvent`s. The camera follows the player with exponential
   smoothing clamped to world bounds. A player buried in geometry at load is nudged free.
+* **Gameplay systems (v2):** enemy walkers turn at walls/edges and flyers follow a sine
+  path; a downward overlap on a stompable enemy defeats it and bounces the player while a
+  side hit costs a life; hazards (spike/lava/saw) cost a life and respawn at the last
+  checkpoint; checkpoints latch once per run; moving platforms are kinematic solids that
+  carry the rider; logic rules fire on coin count, checkpoint and goal events and
+  enable/disable/toggle/push target objects. `Animator` advances frame clocks per tick and
+  both the editor canvas and play mode sample the same frame index.
+* **Lives and time.** `PlaySession` tracks lives, deaths and elapsed run time against
+  `GameSettings.lives` / `levelTimeLimit`, with a distinct `GameOver` terminal state.
+* **Effects.** A pooled `Particles` system consumes `PlayEvent`s; `SoundBank` maps the same
+  events to synthesis recipes, so audio and visuals can never disagree about what happened.
+* **`SoundBank`** — one place that decides which cue an event plays and how that cue is
+  synthesised (waveform, pitch sweep, envelope). The app renders the recipes to WAV for
+  `SoundPool`; the core stays Android-free, so audio behaviour is testable.
 * **`PlaySession`** — running/paused/finished state machine on top of `GameWorld`, owns
   restart and scene transitions, collects human-readable messages for the editor console.
 
@@ -94,7 +122,8 @@ the editor.
 
 ### 1.6 Export (`com.first2d.core.export`)
 
-`GameExporter.validate` produces fatal issues (block export) and warnings (allowed).
+`GameExporter.validate` produces fatal issues (block export) and warnings (allowed), and
+runs `LevelValidator` over every scene so design errors appear in the build log too.
 `prepare` refuses to run with fatal issues and freezes the project into a `PreparedExport`.
 `GameBundle` writes the actual `.f2d` ZIP with a verified entry list. See
 [EXPORT.md](EXPORT.md).
@@ -110,9 +139,10 @@ it looks.
 
 ### 2.2 `ScenePainter`
 Stateless immediate-mode drawing of a scene: gradient sky + vignette, per-object sprites
-(bitmap, tiled bitmap, or flat rounded box fallback), labels, grid, dashed world bounds,
-selection chrome with corner handles and a name badge, collider overlay, marquee, axis
-gizmo. It takes a `TextureProvider`, so the same painter serves the editor and play mode.
+(bitmap, tiled bitmap, or flat rounded box fallback, animated frames), hazard/checkpoint/
+enemy/lift markers, a baked lighting pass with glowing lamps, labels, grid, dashed world
+bounds, selection chrome with corner handles and a name badge, collider overlay, marquee,
+axis gizmo, and a tile-paint preview. It takes a `TextureProvider`, so the same painter serves the editor and play mode.
 
 Immediate mode is a deliberate milestone-1 choice. The painter's inputs are already
 render-agnostic; a future OpenGL ES backend implements the same draw list (or the painter

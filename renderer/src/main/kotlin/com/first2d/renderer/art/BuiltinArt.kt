@@ -41,7 +41,203 @@ object BuiltinArt {
         "builtin:crate" -> crate(192, 192)
         "builtin:hills" -> hills(1280, 520)
         "builtin:clouds" -> clouds(800, 320)
+        "builtin:walker" -> walker(168, 168)
+        "builtin:flyer" -> flyer(160, 160)
+        "builtin:spike" -> spike(320, 112)
+        "builtin:checkpoint" -> checkpoint(128, 256)
+        "builtin:gate" -> gate(192, 440)
+        "builtin:lift" -> lift(512, 96)
+        "builtin:hero_sheet" -> heroSheet()
         else -> null
+    }
+
+    // ------------------------------------------------------------------
+    // Gameplay art (enemies, hazards, props)
+    // ------------------------------------------------------------------
+
+    /** Four-frame walk cycle for the game's hero, in a 4x1 sheet. */
+    fun heroSheet(): Bitmap {
+        val frameW = 176
+        val frameH = 264
+        val sheet = Bitmap.createBitmap(frameW * 4, frameH, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet)
+        // The hero bitmap is the base; the frames add a leg swing by drawing
+        // the body at slight vertical offsets, which reads as a walk at game
+        // speed without a hand-drawn atlas.
+        val base = hero(frameW, frameH)
+        val offsets = intArrayOf(0, -6, 0, 6)
+        for (i in 0 until 4) {
+            canvas.drawBitmap(base, (i * frameW).toFloat(), offsets[i].toFloat(), null)
+        }
+        base.recycle()
+        return sheet
+    }
+
+    /** Purple slime walker with two eyes and a shadow. */
+    private fun walker(w: Int, h: Int): Bitmap {
+        val (bitmap, canvas) = canvasOf(w, h)
+        val cx = w / 2f
+        val body = 0xFF9B4FD1.toInt()
+        val bodyDark = 0xFF7A34AC.toInt()
+        val belly = 0xFFC08BE8.toInt()
+
+        val shadow = fill().apply {
+            color = Color.argb(60, 0, 0, 0)
+            maskFilter = android.graphics.BlurMaskFilter(8f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+        canvas.drawOval(RectF(w * 0.18f, h * 0.80f, w * 0.82f, h * 0.94f), shadow)
+
+        val path = Path().apply {
+            moveTo(w * 0.10f, h * 0.82f)
+            cubicTo(w * 0.06f, h * 0.36f, w * 0.32f, h * 0.10f, cx, h * 0.12f)
+            cubicTo(w * 0.70f, h * 0.10f, w * 0.94f, h * 0.36f, w * 0.90f, h * 0.82f)
+            close()
+        }
+        canvas.drawPath(path, fill().apply { color = body })
+        canvas.drawOval(RectF(w * 0.26f, h * 0.56f, w * 0.74f, h * 0.84f), fill().apply { color = belly })
+        // Glossy top highlight.
+        canvas.drawOval(RectF(w * 0.30f, h * 0.20f, w * 0.55f, h * 0.38f), fill().apply { color = Color.argb(120, 255, 255, 255) })
+        // Feet.
+        canvas.drawRoundRect(RectF(w * 0.18f, h * 0.80f, w * 0.40f, h * 0.92f), 10f, 10f, fill().apply { color = bodyDark })
+        canvas.drawRoundRect(RectF(w * 0.60f, h * 0.80f, w * 0.82f, h * 0.92f), 10f, 10f, fill().apply { color = bodyDark })
+        // Eyes.
+        for (ex in floatArrayOf(0.36f, 0.64f)) {
+            canvas.drawCircle(w * ex, h * 0.44f, w * 0.085f, fill().apply { color = Color.WHITE })
+            canvas.drawCircle(w * (ex + 0.012f), h * 0.45f, w * 0.042f, fill().apply { color = 0xFF20162B.toInt() })
+        }
+        return bitmap
+    }
+
+    /** Bat-like flyer with wings spread. */
+    private fun flyer(w: Int, h: Int): Bitmap {
+        val (bitmap, canvas) = canvasOf(w, h)
+        val cx = w / 2f
+        val cy = h / 2f
+        val wing = 0xFF4C63C8.toInt()
+        val wingLight = 0xFF7E93F0.toInt()
+        val body = 0xFF2E3B7A.toInt()
+
+        val left = Path().apply {
+            moveTo(cx - w * 0.04f, cy)
+            cubicTo(cx - w * 0.26f, cy - h * 0.22f, cx - w * 0.46f, cy - h * 0.10f, cx - w * 0.48f, cy + h * 0.04f)
+            cubicTo(cx - w * 0.34f, cy + h * 0.02f, cx - w * 0.18f, cy + h * 0.12f, cx - w * 0.04f, cy + h * 0.10f)
+            close()
+        }
+        val right = Path().apply {
+            moveTo(cx + w * 0.04f, cy)
+            cubicTo(cx + w * 0.26f, cy - h * 0.22f, cx + w * 0.46f, cy - h * 0.10f, cx + w * 0.48f, cy + h * 0.04f)
+            cubicTo(cx + w * 0.34f, cy + h * 0.02f, cx + w * 0.18f, cy + h * 0.12f, cx + w * 0.04f, cy + h * 0.10f)
+            close()
+        }
+        canvas.drawPath(left, fill().apply { color = wing })
+        canvas.drawPath(right, fill().apply { color = wing })
+        canvas.drawPath(left, fill().apply { color = wingLight; alpha = 90 })
+        canvas.drawPath(right, fill().apply { color = wingLight; alpha = 90 })
+        canvas.drawOval(RectF(cx - w * 0.14f, cy - h * 0.18f, cx + w * 0.14f, cy + h * 0.18f), fill().apply { color = body })
+        canvas.drawCircle(cx - w * 0.06f, cy - h * 0.02f, w * 0.045f, fill().apply { color = 0xFFFFE066.toInt() })
+        canvas.drawCircle(cx + w * 0.06f, cy - h * 0.02f, w * 0.045f, fill().apply { color = 0xFFFFE066.toInt() })
+        return bitmap
+    }
+
+    /** Row of metal spikes on a dark base. */
+    private fun spike(w: Int, h: Int): Bitmap {
+        val (bitmap, canvas) = canvasOf(w, h)
+        val baseH = h * 0.28f
+        canvas.drawRect(RectF(0f, h - baseH, w.toFloat(), h.toFloat()), fill().apply { color = 0xFF4A3B5C.toInt() })
+        val count = 5
+        val step = w.toFloat() / count
+        for (i in 0 until count) {
+            val left = i * step
+            val path = Path().apply {
+                moveTo(left + 2f, h - baseH)
+                lineTo(left + step / 2f, h * 0.06f)
+                lineTo(left + step - 2f, h - baseH)
+                close()
+            }
+            canvas.drawPath(path, fill().apply { color = 0xFFD7DEE8.toInt() })
+            val shine = Path().apply {
+                moveTo(left + step * 0.28f, h - baseH)
+                lineTo(left + step / 2f, h * 0.10f)
+                lineTo(left + step * 0.42f, h - baseH)
+                close()
+            }
+            canvas.drawPath(shine, fill().apply { color = Color.argb(150, 255, 255, 255) })
+        }
+        canvas.drawLine(0f, h - baseH, w.toFloat(), h - baseH, stroke(4f, 0xFF2C2238.toInt()))
+        return bitmap
+    }
+
+    /** Checkpoint flag post with a glowing pennant. */
+    private fun checkpoint(w: Int, h: Int): Bitmap {
+        val (bitmap, canvas) = canvasOf(w, h)
+        val poleX = w * 0.30f
+        canvas.drawRoundRect(RectF(poleX - 5f, h * 0.06f, poleX + 5f, h * 0.96f), 4f, 4f, fill().apply { color = 0xFFE8EEF6.toInt() })
+        canvas.drawCircle(poleX, h * 0.06f, 9f, fill().apply { color = 0xFFFFD166.toInt() })
+        val pennant = Path().apply {
+            moveTo(poleX + 5f, h * 0.10f)
+            cubicTo(w * 0.62f, h * 0.12f, w * 0.88f, h * 0.16f, w * 0.92f, h * 0.26f)
+            cubicTo(w * 0.80f, h * 0.36f, w * 0.60f, h * 0.36f, poleX + 5f, h * 0.34f)
+            close()
+        }
+        canvas.drawPath(pennant, fill().apply { color = 0xFF57C7E3.toInt() })
+        canvas.drawPath(pennant, fill().apply { color = Color.argb(70, 255, 255, 255) })
+        canvas.drawOval(
+            RectF(w * 0.12f, h * 0.94f, w * 0.88f, h * 0.99f),
+            fill().apply { color = Color.argb(50, 0, 0, 0) },
+        )
+        return bitmap
+    }
+
+    /** Purple gate bar with rivets, used by the coin logic gate. */
+    private fun gate(w: Int, h: Int): Bitmap {
+        val (bitmap, canvas) = canvasOf(w, h)
+        val frame = RectF(w * 0.08f, h * 0.02f, w * 0.92f, h * 0.98f)
+        canvas.drawRoundRect(frame, 10f, 10f, fill().apply {
+            shader = LinearGradient(
+                frame.left, 0f, frame.right, 0f,
+                intArrayOf(0xFF5B3FA8.toInt(), 0xFF9B7BF0.toInt(), 0xFF5B3FA8.toInt()),
+                null, Shader.TileMode.CLAMP,
+            )
+        })
+        val inner = RectF(w * 0.18f, h * 0.06f, w * 0.82f, h * 0.94f)
+        canvas.drawRoundRect(inner, 8f, 8f, fill().apply {
+            shader = LinearGradient(
+                inner.left, 0f, inner.right, 0f,
+                intArrayOf(0xFF3A2570.toInt(), 0xFF6C4BC4.toInt(), 0xFF3A2570.toInt()),
+                null, Shader.TileMode.CLAMP,
+            )
+        })
+        val rivet = fill().apply { color = 0xFFD9CFFF.toInt() }
+        var y = h * 0.12f
+        while (y < h * 0.92f) {
+            canvas.drawCircle(w * 0.13f, y, 5f, rivet)
+            canvas.drawCircle(w * 0.87f, y, 5f, rivet)
+            y += h * 0.14f
+        }
+        return bitmap
+    }
+
+    /** Wide wooden/metal lift platform. */
+    private fun lift(w: Int, h: Int): Bitmap {
+        val (bitmap, canvas) = canvasOf(w, h)
+        canvas.drawRoundRect(RectF(2f, 2f, w - 2f, h - 2f), h * 0.35f, h * 0.35f, fill().apply {
+            shader = LinearGradient(
+                0f, 0f, 0f, h.toFloat(),
+                intArrayOf(0xFFB98B57.toInt(), 0xFF8A6238.toInt()),
+                null, Shader.TileMode.CLAMP,
+            )
+        })
+        // Planks.
+        var x = w * 0.06f
+        while (x < w * 0.94f) {
+            canvas.drawLine(x, h * 0.18f, x, h * 0.72f, stroke(3f, Color.argb(60, 40, 26, 14)))
+            x += w * 0.10f
+        }
+        // Metal trim and hanging brackets.
+        canvas.drawRoundRect(RectF(2f, h * 0.08f, w - 2f, h * 0.30f), h * 0.12f, h * 0.12f, fill().apply { color = 0xFF5E6B7A.toInt() })
+        canvas.drawCircle(w * 0.08f, h * 0.5f, h * 0.14f, fill().apply { color = 0xFF39424E.toInt() })
+        canvas.drawCircle(w * 0.92f, h * 0.5f, h * 0.14f, fill().apply { color = 0xFF39424E.toInt() })
+        return bitmap
     }
 
     // ------------------------------------------------------------------
@@ -668,6 +864,13 @@ object BuiltinArt {
         "builtin:crate" -> Vec2(96f, 96f)
         "builtin:hills" -> Vec2(640f, 260f)
         "builtin:clouds" -> Vec2(400f, 160f)
+        "builtin:walker" -> Vec2(84f, 84f)
+        "builtin:flyer" -> Vec2(80f, 80f)
+        "builtin:spike" -> Vec2(160f, 56f)
+        "builtin:checkpoint" -> Vec2(64f, 128f)
+        "builtin:gate" -> Vec2(96f, 220f)
+        "builtin:lift" -> Vec2(256f, 48f)
+        "builtin:hero_sheet" -> Vec2(352f, 264f)
         else -> null
     }
 }

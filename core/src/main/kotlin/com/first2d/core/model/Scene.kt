@@ -40,12 +40,31 @@ data class Transform2D(
     }
 }
 
+/**
+ * Camera behaviour for play mode.
+ *
+ * [deadzoneX]/[deadzoneY] form a box around the viewport centre (in world
+ * units) the player can move inside before the camera starts following, which
+ * stops the view from jittering on every small step. [maxZoom] is a zoom-in
+ * ceiling so tiny scenes do not fill the screen with a few giant pixels.
+ */
 data class SceneCamera(
     val x: Float = 0f,
     val y: Float = 0f,
     val zoom: Float = 1f,
     val followPlayer: Boolean = true,
-)
+    val lookAheadX: Float = 0f,
+    val lookAheadY: Float = 0f,
+    val deadzoneX: Float = 0f,
+    val deadzoneY: Float = 0f,
+    val smoothTime: Float = 0.16f,
+    val minZoom: Float = 0.25f,
+    val maxZoom: Float = 3f,
+) {
+    companion object {
+        val DEFAULT = SceneCamera()
+    }
+}
 
 /**
  * One editable level. Scenes own their objects; the project owns the scenes.
@@ -63,6 +82,8 @@ data class Scene(
     val camera: SceneCamera = SceneCamera(),
     val objects: List<GameObject> = emptyList(),
     val nextSceneId: String? = null,
+    /** Optional music/ambience asset started when the scene loads. */
+    val musicAssetId: String? = null,
 ) {
     fun objectById(objectId: String): GameObject? = objects.firstOrNull { it.id == objectId }
 

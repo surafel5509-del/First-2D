@@ -25,7 +25,15 @@ Pressing **Build → Export game package** runs this pipeline:
    * a scene has no Goal;
    * a scene is empty;
    * sprite references to deleted assets (they fall back to colour blocks);
-   * launch icon points at a deleted asset.
+   * launch icon points at a deleted asset;
+   * a scene's music references a deleted asset;
+   * a time limit below 15 seconds (almost always a typo).
+
+   The same pass also runs **`LevelValidator`** over every scene, so design-level problems
+   (a goal buried inside a platform, coins above jump height, logic rules targeting deleted
+   objects, hazards with no collider, objects outside the world) appear in the build log.
+   They are reported as errors in the log but do not block packaging, because a designer
+   may deliberately ship an unusual level.
 
 2. **Freeze** (`GameExporter.prepare`) — serialises the project with the same JSON schema
    the editor loads (`first2d.project` v1), one `first2d.scene` v1 document per scene.
@@ -38,8 +46,22 @@ Pressing **Build → Export game package** runs this pipeline:
    scenes/<sceneId>.json   one entry per scene
    assets/<file>           imported images (built-ins are procedural and omitted)
    build/manifest.xml      the exact AndroidManifest the APK packager will compile
-   build/export.json       machine-readable report incl. asset warnings
+   build/export.json       machine-readable report incl. asset warnings + engine metadata
    ```
+
+   `build/export.json` also records what the runtime must support to play the game:
+
+   ```json
+   "engine": {
+     "format": "first2d.project", "formatVersion": 2, "physics": "platformer-v2",
+     "components": ["sprite","collider","platformer","collectible","goal","animator",
+                    "enemy","hazard","checkpoint","mover","logic"],
+     "lives": 3, "timeLimit": 0, "masterVolume": 1
+   }
+   ```
+
+   A player runtime can compare this against its own capabilities and refuse a game it
+   cannot simulate instead of failing mysteriously mid-level.
 
    Missing asset files are recorded in `build/export.json` warnings; the bundle is still
    written because the game data itself is complete.
