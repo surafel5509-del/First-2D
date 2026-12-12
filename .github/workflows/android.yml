@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -22,15 +22,29 @@ jobs:
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$sdkmanager"
           "$sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Run tests and assemble the editor including its standalone player
-        run: ./gradlew :engine:test :projects:test :editor:test :export:test :app:assembleDebug --stacktrace
-      - name: Verify signature and embedded player
+      - name: Run JVM tests
+        run: ./gradlew :engine:test :projects:test :editor:test :export:test --stacktrace
+      - name: Assemble editor APK and embedded standalone player
+        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Verify editor signature and embedded player
         run: |
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
           unzip -p "$apk" assets/player.bin | cmp - player/build/outputs/apk/release/player-release-unsigned.apk
-      - uses: actions/upload-artifact@v4
+      - name: Upload First2D editor APK
+        uses: actions/upload-artifact@v4
         with:
           name: First2D-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
+      - name: Upload Gradle test reports if a step failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: First2D-build-diagnostics
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
