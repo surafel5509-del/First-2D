@@ -79,3 +79,51 @@ fun statsChecks() = suite("frame statistics") {
     stats.reset()
     check(stats.dropped == 0L && stats.peakDraws == 0)
 }
+
+/** Exact visibility: occluders must cut wedges out of the lit polygon, not just dim it. */
+fun visibilityChecks() = suite("light visibility") {
+    val out = FloatArray(4096)
+    // No occluders still yields a full ring.
+    val ring = io.first2d.systems.Shadows.visibility(0f, 0f, 100f, FloatArray(0), out)
+    check(ring >= 32) { "A free light needs a full ring, got $ring" }
+    var far = 0f
+    for (i in 0 until ring) far = maxOf(far, kotlin.math.hypot(out[i * 2], out[i * 2 + 1]))
+    check(abs(far - 100f) < .5f) { "Ring radius must be the light radius, got $far" }
+
+    // A blocking wall to the right: rays that hit it stop short, the rest reach the radius.
+    val wall = floatArrayOf(50f, -40f, 50f, 40f)
+    val n = io.first2d.systems.Shadows.visibility(0f, 0f, 100f, wall, out)
+    check(n >= 3)
+    var hit = 0
+    var clear = 0
+    for (i in 0 until n) {
+        val x = out[i * 2]; val y = out[i * 2 + 1]
+        val d = kotlin.math.hypot(x, y)
+        check(d <= 100.5f) { "No polygon point may exceed the radius" }
+        if (d < 99f) { hit++; check(abs(x - 50f) < .2f) { "A shortened ray must land on the wall, got $x" } } else clear++
+    }
+    check(hit > 0 && clear > 0) { "Wall should shorten some rays and leave others free ($hit/$clear)" }
+
+    // A fully enclosed light is bounded by the wall in every direction it can see.
+    val box = floatArrayOf(-30f, -30f, 30f, -30f, 30f, -30f, 30f, 30f, 30f, 30f, -30f, 30f, -30f, 30f, -30f, -30f)
+    val closed = io.first2d.systems.Shadows.visibility(0f, 0f, 100f, box, out)
+    val corner = kotlin.math.hypot(30f, 30f)
+    for (i in 0 until closed) {
+        val x = out[i * 2]; val y = out[i * 2 + 1]
+        val d = kotlin.math.hypot(x, y)
+        check(d <= corner + .05f) { "Inside a box no ray may leave it, got $d" }
+        // Every point must sit on the box boundary, not in the wall or short of it.
+        check(abs(abs(x) - 30f) < .05f || abs(abs(y) - 30f) < .05f) { "Point $x,$y is not on the box" }
+    }
+
+    // Fan geometry stays bounded and is centred on the light.
+    val fan = FloatArray((64 + 2) * 2)
+    val f = io.first2d.systems.Shadows.fan(10f, 20f, 50f, 32, fan)
+    check(f == 34 && fan[0] == 10f && fan[1] == 20f) { "Fan must start at the light centre" }
+    // rectEdges reports segments; two rectangles are eight, and the buffer stays flat-sized.
+    // Four floats per segment, so two rectangles need 8 * 4 floats of room.
+    val edges = FloatArray(32)
+    val e = io.first2d.systems.Shadows.rectEdges(listOf(floatArrayOf(0f, 0f, 32f, 32f), floatArrayOf(40f, 0f, 8f, 8f)), edges)
+    check(e == 8) { "Two rectangles must produce eight segments, got $e" }
+    check(edges[0] == 0f && edges[2] == 32f && edges[1] == 0f) { "First segment must be the bottom edge" }
+}

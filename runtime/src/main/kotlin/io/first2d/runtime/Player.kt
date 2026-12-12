@@ -67,7 +67,7 @@ class Player(val data: Project, start: Int, val resources: Resources,
             resources.preload(loaded.scene)
         }
         view.set(x, y, width, height).game(loaded)
-        renderer.render(loaded, view)
+        renderer.render(loaded, view, session.particles)
         hud.draw(loaded, view, session.controls)
     }
     fun suspend() { session.controls.reset(); hud.releaseAll(session.controls) }

@@ -14,6 +14,10 @@ import kotlin.math.abs
 
 /** One scene pass. The caller may draw other panels before or after, but must end its batch first. */
 class SceneRenderer(private val resources: Resources) : Disposable {
+    /** Light and particle passes own their geometry but share the resource cache with sprites. */
+    private val lights = Lights()
+    private val particles = ParticleRenderer(resources)
+    private val occluders = ArrayList<FloatArray>()
     private val batch = SpriteBatch(2048)
     private val projection = Matrix4()
     private val part = TextureRegion()
@@ -30,7 +34,11 @@ class SceneRenderer(private val resources: Resources) : Disposable {
     private var animatedLayer: TileLayer? = null
     private var animatedSince = 0L
 
-    fun render(world: World, view: View) {
+    /**
+     * Draws a scene: sprites and tiles, then particles, then the light map. Occluders are the
+     * solid tile layers and blocking bodies in view, so lighting follows real collision data.
+     */
+    fun render(world: World, view: View, pool: io.first2d.systems.Particles? = null) {
         resources.pump()
         val before = batch.totalRenderCalls
         sprites = 0; culled = 0; tiles = 0
@@ -50,6 +58,11 @@ class SceneRenderer(private val resources: Resources) : Disposable {
             if (sprite != null) drawSprite(e, sprite, view)
         }
         batch.end()
+        if (pool != null && pool.live > 0) particles.render(pool, world, view)
+        if (world.scene.entities.any { it.enabled && it.light != null }) {
+            collect(world, view)
+            lights.render(world, view, occluders)
+        }
         if (post != null) {
             target!!.end(view.x, view.y, view.width, view.height)
             batch.shader = post
@@ -159,5 +172,40 @@ class SceneRenderer(private val resources: Resources) : Disposable {
         sprites++
     }
 
-    override fun dispose() { target?.dispose(); batch.dispose() }
+    /**
+     * Solid tile runs and sensor-free bodies inside the view become shadow casters. Runs are
+     * merged per row so a 60-tile floor is one rectangle, not sixty.
+     */
+    private fun collect(world: World, view: View) {
+        occluders.clear()
+        for (e in world.scene.entities) {
+            if (!e.enabled) continue
+            val tiles = e.tiles
+            if (tiles != null && tiles.solid) {
+                val size = tiles.size
+                for (row in 0 until tiles.rows) {
+                    var start = -1
+                    for (col in 0..tiles.columns) {
+                        val solid = col < tiles.columns && tiles.cells[row * tiles.columns + col] != 0
+                        if (solid && start < 0) start = col
+                        if (!solid && start >= 0) {
+                            val x = e.transform.x + start * size
+                            val y = e.transform.y + row * size
+                            occluders.add(floatArrayOf(x, y, ((col - start) * size).toFloat(), size.toFloat()))
+                            start = -1
+                        }
+                    }
+                }
+                continue
+            }
+            val body = e.body ?: continue
+            if (body.sensor) continue
+            val t = e.transform
+            val w = body.width * abs(t.scaleX); val h = body.height * abs(t.scaleY)
+            if (!view.visible(t.x, t.y, kotlin.math.max(w, h) * .71f)) continue
+            occluders.add(floatArrayOf(t.x - w / 2, t.y - h / 2, w, h))
+        }
+    }
+
+    override fun dispose() { target?.dispose(); batch.dispose(); lights.dispose(); particles.dispose() }
 }

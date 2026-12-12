@@ -54,6 +54,79 @@ object Shadows {
         return count / 2
     }
 
+    /**
+     * Exact 2D visibility polygon for a point light among blocking segments. Rays are cast at
+     * every occluder corner plus a small epsilon on each side; the nearest hit per ray becomes a
+     * polygon vertex, so occluders cut true wedges out of the lit area instead of darkening it.
+     * Returns the number of points written to [out] (x,y pairs), at most 3 * edges.
+     */
+    fun visibility(lightX: Float, lightY: Float, radius: Float, edges: FloatArray, out: FloatArray,
+                   mask: Int = 0xffff, maxRays: Int = 1024): Int {
+        require(edges.size % 4 == 0) { "Edges are x1,y1,x2,y2 quads" }
+        if (radius <= 0f || out.size < 6) return 0
+        val segments = edges.size / 4
+        if (segments == 0) {
+            // No occluders: a regular ring is both cheaper and smoother than one ray per corner.
+            val steps = 48
+            var n = 0
+            for (i in 0 until steps) {
+                val a = i * 2.0 * Math.PI / steps
+                out[n++] = lightX + cos(a).toFloat() * radius
+                out[n++] = lightY + sin(a).toFloat() * radius
+            }
+            return n / 2
+        }
+        // Two corners per segment, each casting a ray either side of its exact angle.
+        val angles = FloatArray(minOf(segments * 4, maxRays))
+        var count = 0
+        var i = 0
+        while (i < edges.size && count + 4 <= angles.size) {
+            for (corner in 0..1) {
+                val px = if (corner == 0) edges[i] else edges[i + 2]
+                val py = if (corner == 0) edges[i + 1] else edges[i + 3]
+                val base = atan2(py - lightY, px - lightX)
+                angles[count++] = base - EPSILON
+                angles[count++] = base + EPSILON
+            }
+            i += 4
+        }
+        angles.sort(0, count)
+        var points = 0
+        for (k in 0 until count) {
+            val a = angles[k]
+            val dx = cos(a); val dy = sin(a)
+            if (mask != 0xffff && !reaches(mask, a)) continue
+            var best = radius
+            var e = 0
+            while (e < edges.size) {
+                val distance = cast(lightX, lightY, dx, dy, edges[e], edges[e + 1], edges[e + 2], edges[e + 3])
+                if (distance in 0f..best) best = distance
+                e += 4
+            }
+            // Skip duplicate angles so the polygon never contains zero-area wedges.
+            if (points > 0 && out[(points - 1) * 2] == lightX + dx * best && out[(points - 1) * 2 + 1] == lightY + dy * best) continue
+            if (points * 2 + 2 > out.size) break
+            out[points * 2] = lightX + dx * best
+            out[points * 2 + 1] = lightY + dy * best
+            points++
+        }
+        return points
+    }
+
+    /** Ray/segment intersection distance, or negative when the ray misses the segment. */
+    private fun cast(ox: Float, oy: Float, dx: Float, dy: Float, x1: Float, y1: Float, x2: Float, y2: Float): Float {
+        val ex = x2 - x1; val ey = y2 - y1
+        val det = dx * ey - dy * ex
+        if (kotlin.math.abs(det) < 1e-6f) return -1f
+        val ox1 = x1 - ox; val oy1 = y1 - oy
+        val t = (ox1 * ey - oy1 * ex) / det          // distance along the ray
+        val u = (ox1 * dy - oy1 * dx) / det          // position along the segment
+        if (t < 0f || u < 0f || u > 1f) return -1f
+        return t
+    }
+
+    private const val EPSILON = 1e-4f
+
     /** Fills a triangle fan of [segments] + 2 points for a radial light, for falloff geometry. */
     fun fan(cx: Float, cy: Float, radius: Float, segments: Int, out: FloatArray): Int {
         require(segments in 3..256)
@@ -75,6 +148,7 @@ object Shadows {
             val e = floatArrayOf(x, y, x + w, y, x + w, y, x + w, y + h, x + w, y + h, x, y + h, x, y + h, x, y)
             for (v in e) if (n < out.size) out[n++] = v
         }
+        // Callers budget rays and draw calls from this count, so it is a segment count.
         return n / 4
     }
 }

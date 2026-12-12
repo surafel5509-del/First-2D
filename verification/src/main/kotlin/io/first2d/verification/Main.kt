@@ -11,6 +11,7 @@ fun main() {
     animationChecks(sampleRoot())
     tweenChecks()
     systemChecks()
+    visibilityChecks()
     audioChecks()
     statsChecks()
     exportChecks(sampleRoot())

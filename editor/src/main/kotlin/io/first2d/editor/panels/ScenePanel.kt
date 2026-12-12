@@ -49,6 +49,7 @@ class ScenePanel(private val app: Studio) {
                 val fit = max(1060f / width, 602f / height)
                 view.units = fit / state.zoom
             }
+            // Edit mode has no simulation, so there is no live particle pool to draw.
             app.renderer.render(doc.world, view)
         }
         beginBatch()

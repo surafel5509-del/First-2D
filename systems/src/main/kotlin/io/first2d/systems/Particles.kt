@@ -100,6 +100,7 @@ class Particles(seed: Long = 0x5eed) {
     fun clear() { alive = 0; rateBudget.clear(); emitted = 0 }
     val live get() = alive
     fun x(i: Int) = x[i]
+    fun y(i: Int) = y[i]
     fun id(i: Int) = entity[i]
     fun sizeOf(i: Int) = size[i]
 }
