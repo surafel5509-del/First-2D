@@ -27,7 +27,14 @@ interface SessionHost {
     fun playMusic(path: String, loop: Boolean, volume: Float, fade: Float): Boolean = false
     /** The mix lives in the project document and may change while playing. */
     fun setMix(mix: Mix) = Unit
+    /**
+     * Durable progress for scripts. The default is a process-lifetime store so Play and tests
+     * work without a filesystem; a shipped game supplies [Save].
+     */
+    fun save(): io.first2d.scripting.Save = defaultSave
 }
+
+private val defaultSave = io.first2d.scripting.Save()
 
 /**
  * A playing scene never points back into mutable authoring data. Systems are created per
@@ -102,6 +109,9 @@ class Session(private val source: Project, start: Int = source.start,
         override fun spawn(scene: Int) = Unit
         override fun score(id: Int, value: Float) { world[id]?.widget?.value = value.coerceIn(0f, 1f) }
         override fun log(message: String) { report(message.take(300)) }
+        override fun save(key: String, value: Any) { host?.save()?.any(key, value) }
+        override fun load(key: String): Any? = host?.save()?.any(key)
+        override fun erase(key: String) { host?.save()?.remove(key) }
     }
 
     private fun bodies(): Bodies? = physics ?: mover

@@ -20,7 +20,9 @@ class GameApplication(private val root: String = "assets") : KtxApplicationAdapt
         val assets = Gdx.files.internal(root)
         val projectFile = if (assets.exists()) assets.parent().child("project.json") else Gdx.files.internal("project.json")
         val data = Codec.decode(projectFile.readString("UTF-8"))
-        host = GameHost(if (assets.exists()) assets else Gdx.files.internal("."))
+        // Saves go to the platform's writable data directory, never into the read-only asset pack.
+        val saves = if (Gdx.files.isLocalStorageAvailable) Gdx.files.local("save") else null
+        host = GameHost(if (assets.exists()) assets else Gdx.files.internal("."), saves)
         resources = Resources(host.file(".")) { Gdx.app.error("First2D", it) }
         renderer = SceneRenderer(resources)
         player = Player(data, data.start, resources, host) { Gdx.app.log("First2D", it) }
@@ -30,7 +32,10 @@ class GameApplication(private val root: String = "assets") : KtxApplicationAdapt
         ScreenUtils.clear(.04f, .045f, .06f, 1f)
         player.frame(renderer, Gdx.graphics.deltaTime, 0, 0, Gdx.graphics.backBufferWidth, Gdx.graphics.backBufferHeight)
     }
-    override fun pause() = player.suspend()
+    override fun pause() { player.suspend(); host.persist() }
     override fun resume() { Gdx.input.inputProcessor = player }
-    override fun dispose() { player.dispose(); renderer.dispose(); resources.dispose(); host.dispose() }
+    override fun dispose() {
+        host.persist()
+        player.dispose(); renderer.dispose(); resources.dispose(); host.dispose()
+    }
 }

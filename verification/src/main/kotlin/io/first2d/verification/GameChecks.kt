@@ -157,3 +157,104 @@ fun gameChecks() {
         check(hero.transform.y >= -100f)
     }
 }
+
+/** Progress saves are schema-free primitives with strict, non-fatal loading. */
+fun saveChecks() = suite("game saves") {
+    val save = io.first2d.scripting.Save()
+    save.put("level", 3); save.put("coins", 12.5f); save.put("player", "Ada"); save.put("muted", true)
+    check(save.dirty)
+    check(save.int("level") == 3 && save.float("coins") == 12.5f && save.text("player") == "Ada" && save.bool("muted"))
+    check(save.int("missing", 7) == 7) { "Missing keys use the caller's fallback" }
+    val encoded = save.encode()
+    check("\"format\":1" in encoded)
+
+    val restored = io.first2d.scripting.Save()
+    check(restored.decode(encoded) == null) { "Our own encoding must load" }
+    check(restored.int("level") == 3 && restored.float("coins") == 12.5f && restored.text("player") == "Ada")
+    check(!restored.dirty) { "A freshly loaded save is not dirty" }
+    check(restored.keys() == setOf("level", "coins", "player", "muted")) { "Key order and set must survive" }
+
+    // Damaged or hostile input is reported, never thrown, and never partially applied.
+    check(io.first2d.scripting.Save().decode("not json") != null)
+    check(io.first2d.scripting.Save().decode("{\"format\":99,\"values\":{}}") != null)
+    check(io.first2d.scripting.Save().decode("{\"format\":1}") != null)
+    check(io.first2d.scripting.Save().decode("{\"format\":1,\"values\":{\"a b\":1}}") != null)
+    check(io.first2d.scripting.Save().decode("{\"format\":1,\"values\":{\"list\":[1,2]}}") != null)
+    val guarded = io.first2d.scripting.Save().apply { put("kept", 1) }
+    check(guarded.decode("{\"format\":1,\"values\":{\"x y\":2}}") != null)
+    check(guarded.int("kept") == 0) { "A rejected save must not merge into existing state" }
+
+    // Keys are validated at write time so a script cannot smuggle a path or a huge name.
+    rejects { save.put("", 1) }
+    rejects { save.put("../escape", 1) }
+    rejects { save.put("x".repeat(129), 1) }
+
+    // Atomic file write survives a real directory and refuses to leave a temp file behind.
+    val dir = java.nio.file.Files.createTempDirectory("first2d-save").toFile()
+    try {
+        val file = File(dir, "progress.json")
+        check(save.write(file) && file.isFile)
+        check(!File(dir, "progress.json.tmp").exists()) { "Temporary file must be removed by the rename" }
+        val loaded = io.first2d.scripting.Save()
+        check(loaded.read(file) == null && loaded.int("level") == 3)
+        loaded.put("level", 4)
+        check(loaded.write(file))
+        check(File(dir, "progress.json").readText().contains("\"level\":4"))
+        check(io.first2d.scripting.Save().read(File(dir, "absent.json")) == null)
+    } finally { dir.deleteRecursively() }
+}
+
+/** The Lua surface must expose progress saving without exposing files or Java objects. */
+fun scriptSaveChecks() = suite("script save api") {
+    val world = io.first2d.engine.World(io.first2d.engine.Scene())
+    val api = object : io.first2d.scripting.ScriptApi {
+        val memory = HashMap<String, Any>()
+        var self: io.first2d.engine.Entity = io.first2d.engine.Entity()
+        override fun entity() = self
+        override fun held(action: String) = false
+        override fun pressed(action: String) = false
+        override fun face(direction: Int) = Unit
+        override fun x() = self.transform.x
+        override fun y() = self.transform.y
+        override fun setPosition(x: Float, y: Float) { self.transform.x = x; self.transform.y = y }
+        override fun velocityX() = 0f
+        override fun velocityY() = 0f
+        override fun velocity(vx: Float, vy: Float) = Unit
+        override fun ray(dx: Float, dy: Float) = 0
+        override fun grounded() = false
+        override fun play(file: String) = false
+        override fun name(id: Int) = ""
+        override fun destroy(id: Int) = Unit
+        override fun scene(name: String) = Unit
+        override fun event(name: String, value: String) = Unit
+        override fun text(id: Int, value: String) = Unit
+        override fun spawn(scene: Int) = Unit
+        override fun score(id: Int, value: Float) = Unit
+        override fun log(message: String) = Unit
+        override fun save(key: String, value: Any) { memory[key] = value }
+        override fun load(key: String): Any? = memory[key]
+        override fun erase(key: String) { memory.remove(key) }
+    }
+    val host = object : io.first2d.scripting.ScriptHost {
+        override fun api(entity: io.first2d.engine.Entity) = api.also { api.self = entity }
+        override fun report(message: String) {}
+    }
+    val scripts = io.first2d.scripting.Scripts(host)
+    val entity = world.scene.add("Player")
+    // Scripts run through their update(dt) entry point, so the body lives there.
+    scripts.attach(entity, "s.lua", """
+        function update(dt)
+        local start = load("level") or 0
+        save("level", start + 1)
+        save("ratio", 0.25)
+        save("name", "round " .. start)
+        if io or os then error("sandbox leak") end
+        end
+    """.trimIndent())
+    scripts.update(entity.id, 0f)
+    check(api.memory["level"] == 1) { "A missing key must be nil, so level starts at one: ${api.memory["level"]}" }
+    check(api.memory["ratio"] == 0.25f) { "Floats must stay floats: ${api.memory["ratio"]}" }
+    check(api.memory["name"] == "round 0")
+    scripts.update(entity.id, 0f)
+    check(api.memory["level"] == 2) { "The second run must read the value the first one wrote" }
+}

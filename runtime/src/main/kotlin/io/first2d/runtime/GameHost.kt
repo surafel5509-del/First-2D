@@ -10,8 +10,25 @@ import io.first2d.project.Validation
  * File and audio access for a playing project. Preview, exported builds and automated tests
  * plug in their own roots; nothing in the session touches Gdx.files directly.
  */
-class GameHost(val assets: FileHandle) : SessionHost {
+class GameHost(val assets: FileHandle, private val saves: FileHandle? = null) : SessionHost {
     private val audio = Audio(assets, Mix())
+    private val save = io.first2d.scripting.Save()
+
+    init {
+        // A broken save is reported, never fatal: the game starts from a clean state instead.
+        val path = saves?.child(SAVE_FILE)
+        val problem = path?.let { save.read(it.file()) }
+        if (problem != null) Gdx.app?.log("First2D", "Save ignored: $problem")
+    }
+
+    override fun save(): io.first2d.scripting.Save = save
+
+    /** Flushes progress if a script changed it; called when the game leaves the foreground. */
+    fun persist() {
+        val path = saves?.child(SAVE_FILE) ?: return
+        if (!save.dirty) return
+        if (save.write(path.file())) save.saved() else Gdx.app?.error("First2D", "Could not write $SAVE_FILE")
+    }
     var errors: Int = 0
         private set
 
@@ -42,4 +59,9 @@ class GameHost(val assets: FileHandle) : SessionHost {
     fun update(dt: Float) = audio.update(dt)
 
     fun dispose() { audio.dispose() }
+
+    companion object {
+        /** Relative to the writable save directory, never inside the read-only asset pack. */
+        const val SAVE_FILE = "first2d-save.json"
+    }
 }

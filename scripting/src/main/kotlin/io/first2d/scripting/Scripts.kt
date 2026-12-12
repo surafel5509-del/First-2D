@@ -120,6 +120,20 @@ class Scripts(private val host: ScriptHost) {
         g.load(MathLib())
         LuaC.install(g)
         g.set("log", one { api.log(it.tojstring()); Unit })
+        // Progress persistence, one key at a time: scripts never choose files or formats and
+        // cannot reach the project document or another entity's data.
+        g.set("save", two { key, value ->
+            val name = key.checkjstring()
+            when {
+                value.isboolean() -> api.save(name, value.toboolean())
+                value.isnumber() -> if (value.todouble() % 1.0 == 0.0) api.save(name, value.toint())
+                    else api.save(name, value.tofloat())
+                else -> api.save(name, value.tojstring())
+            }
+            Unit
+        })
+        g.set("load", one { key -> api.load(key.checkjstring()) ?: Unit })
+        g.set("erase", one { key -> api.erase(key.checkjstring()); Unit })
         g.set("held", one { api.held(it.checkjstring()) })
         g.set("pressed", one { api.pressed(it.checkjstring()) })
         g.set("face", one { api.face(it.toint()); Unit })

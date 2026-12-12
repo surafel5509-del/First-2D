@@ -30,6 +30,10 @@ interface ScriptApi {
     fun spawn(scene: Int)
     fun score(id: Int, value: Float)
     fun log(message: String)
+    /** Persistent progress. Values are primitives only and keys are checked by the save layer. */
+    fun save(key: String, value: Any)
+    fun load(key: String): Any?
+    fun erase(key: String)
 }
 
 /**
@@ -69,6 +73,11 @@ abstract class BaseScriptApi(protected val project: Project, protected val world
         world[id]?.widget?.value = value.coerceIn(0f, 1f)
     }
     override fun log(message: String) { logs.add(message.take(200)) }
+    /** Default is memory-only; the runtime supplies durable storage through [Save]. */
+    override fun save(key: String, value: Any) { memory[key] = value }
+    override fun load(key: String): Any? = memory[key]
+    override fun erase(key: String) { memory.remove(key) }
+    val memory = HashMap<String, Any>()
     val logs = ArrayList<String>()
     fun consume() { soundBudget = 0 }
 
