@@ -26,7 +26,7 @@ versioned project format. This repository is under active construction; see
 - [`docs/architecture.md`](docs/architecture.md) — layers, ownership, threading, format.
 - [`docs/dependencies.md`](docs/dependencies.md) — verified versions and why they were chosen.
 - [`docs/status.md`](docs/status.md) — implemented features, known gaps, how to verify.
-- [`docs/verification.md`](docs/verification.md) — all 28 executable suites and what each proves.
+- [`docs/verification.md`](docs/verification.md) — all 29 executable suites and what each proves.
 
 ## Quick start
 
@@ -42,7 +42,11 @@ and for exported APK/AAB builds.
 ## Scripting at a glance
 
 Scripts are Lua files attached to an object; they run inside a bounded interpreter with a
-value-only API and no file, package or Java access.
+value-only API and no file, package or Java access. Write them in the built-in editor: pick a
+`.lua` file in the asset browser and choose **Edit script**. It is a modal text editor with a
+line-number gutter, undo/redo (`Ctrl+Z`/`Ctrl+Y`), indent with `Tab`, revert to the file on disk
+and `Ctrl+S` to save. Closing with unsaved changes is refused rather than silently discarded, and
+while it is open the scene cannot be edited and Play cannot start.
 
 ```lua
 function update(dt)

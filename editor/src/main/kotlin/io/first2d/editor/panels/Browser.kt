@@ -157,6 +157,9 @@ class Browser(val app: Studio) {
     }
     private fun fileMenu(path: String) {
         ui.menu(buildList {
+            if (isScript(path)) {
+                add(Option(if (path.endsWith(".lua")) "Edit script" else "Open as text", "file-code-2") { open(path) })
+            }
             if (path.substringAfterLast('.').lowercase() in Resources.IMAGE_TYPES) {
                 add(Option("Place sprite", "image") { place(path, layout.x, layout.y) })
             }
@@ -164,6 +167,8 @@ class Browser(val app: Studio) {
             add(Option("Reload files", "refresh-cw") { app.resources.clear(); refresh() })
         })
     }
+    /** Opens a file in the script editor; doubles as the browser's text-file entry point. */
+    fun open(path: String) = ui.openScript(app, path)
     private fun assetMenu() = ui.menu(listOf(
         Option("Import asset", "download", ::import),
         Option("Search", "search") { app.ask("Search assets", query) { query = it; filter() } },

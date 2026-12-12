@@ -50,3 +50,84 @@ fun extensionChecks() = suite("component registry") {
         check(type.present(target)) { "${type.title} did not mark itself present" }
     }
 }
+
+/**
+ * The script editor edits a file, not the document, so its invariants are its own: the buffer and
+ * the caret must never desynchronise, undo must not lose text, and the save path must refuse
+ * anything it would write outside the project.
+ */
+fun scriptEditorChecks(root: File) = suite("script editor") {
+    val original = "function update(dt)\n  velocity(10, 0)\nend\n"
+    val file = io.first2d.editor.model.ScriptFile("Scripts/Player.lua", original)
+    // The trailing newline is the empty final line, so a saved file is byte-identical to the one read.
+    check(file.text == original) { "Round trip changed the text: ${file.text.replace("\n", "\\n")}" }
+    check(!file.dirty) { "A freshly opened file is not dirty" }
+
+    // Typing inserts at the caret and marks the buffer dirty.
+    file.caret(1, 2)
+    file.insert("-- ")
+    check(file.line(1) == "  -- velocity(10, 0)") { "Insert went to the wrong place: ${file.line(1)}" }
+    check(file.column == 5) { "Caret did not follow the insert: ${file.column}" }
+    check(file.dirty) { "Editing did not mark the file dirty" }
+
+    // Undo restores exactly, and redo replays it.
+    check(file.undoEdit()) { "Undo was unavailable after an edit" }
+    check(file.line(1) == "  velocity(10, 0)") { "Undo did not restore the line: ${file.line(1)}" }
+    check(file.redoEdit()) { "Redo was unavailable after undo" }
+    check(file.line(1) == "  -- velocity(10, 0)") { "Redo did not replay the edit" }
+
+    // Enter, backspace at column 0 and delete at end of line join and split correctly.
+    val lines = io.first2d.editor.model.ScriptFile("a.lua", "abc\ndef")
+    lines.caret(0, 1)
+    lines.newline()
+    check(lines.text == "a\nbc\ndef") { "Enter split wrongly: ${lines.text.replace("\n", "\\n")}" }
+    check(lines.row == 1 && lines.column == 0) { "Caret did not move to the new line" }
+    lines.backspace()
+    check(lines.text == "abc\ndef") { "Backspace at column 0 did not join: ${lines.text.replace("\n", "\\n")}" }
+    check(lines.row == 0 && lines.column == 1) { "Caret did not return to the join point" }
+    lines.caret(0, 3)
+    lines.delete()
+    check(lines.text == "abcdef") { "Delete at end of line did not join: ${lines.text.replace("\n", "\\n")}" }
+
+    // The caret can never leave the buffer, whatever the pointer or page keys do.
+    val guard = io.first2d.editor.model.ScriptFile("b.lua", "one\ntwo")
+    guard.caret(99, 99)
+    check(guard.row == 1 && guard.column == 3) { "Caret escaped the buffer: ${guard.row},${guard.column}" }
+    guard.caret(-5, -5)
+    check(guard.row == 0 && guard.column == 0)
+    io.first2d.editor.model.ScriptFile("c.lua", "").let {
+        check(it.lineCount == 1 && it.line(0).isEmpty()) { "An empty file must still have one line" }
+    }
+
+    // Revert restores the file on disk and clears the dirty flag; save keeps the new text.
+    val revert = io.first2d.editor.model.ScriptFile("d.lua", "keep me")
+    revert.insert("X")
+    check(revert.dirty && revert.text == "Xkeep me")
+    revert.revert()
+    check(!revert.dirty && revert.text == "keep me") { "Revert did not restore the file: ${revert.text}" }
+    revert.caret(0, 0)
+    revert.insert("Y")
+    check(revert.text == "Ykeep me") { "Caret was not at the start: ${revert.text}" }
+    revert.saved()
+    check(!revert.dirty && revert.text == "Ykeep me") { "Save must keep the buffer and clear dirty" }
+
+    // Validation rejects what the editor must not write.
+    check(io.first2d.editor.model.ScriptFile.validate("print(1)") == null)
+    check(io.first2d.editor.model.ScriptFile.validate("a\u0000b") != null) { "NUL bytes must be rejected" }
+    check(io.first2d.editor.model.ScriptFile.validate("x".repeat(300 * 1024)) != null) { "Oversize must be rejected" }
+    check(io.first2d.editor.model.ScriptFile.validate("\n".repeat(5000)) != null) { "Too many lines must be rejected" }
+
+    // Only existing, in-project text files can be opened. The sample ships real scripts to check with.
+    val assets = root.resolve("assets")
+    check(io.first2d.editor.panels.scriptBlocker(assets, "Scripts/Player.lua") == null) { "The sample script must open" }
+    check(io.first2d.editor.panels.scriptBlocker(assets, "../project.json") != null) { "Traversal must be refused" }
+    check(io.first2d.editor.panels.scriptBlocker(assets, "Scripts/Missing.lua") != null) { "Missing files must be refused" }
+    check(io.first2d.editor.panels.isScript("Scripts/Player.lua")) { "Lua must be considered a script" }
+    check(!io.first2d.editor.panels.isScript("Sprites/Player.png")) { "A PNG is not a script" }
+
+    // A script written through the editor's own path is loadable by the engine afterwards.
+    val scratch = File.createTempFile("f2d-script", ".lua").apply { deleteOnExit() }
+    val written = io.first2d.editor.model.ScriptFile("t.lua", "function update(dt)\n  emit('tick')\nend")
+    io.first2d.project.atomicWrite(scratch, written.text.toByteArray())
+    check(scratch.readText().contains("emit('tick')")) { "atomicWrite lost the script text" }
+}

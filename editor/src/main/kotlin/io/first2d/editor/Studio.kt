@@ -1,6 +1,7 @@
 package io.first2d.editor
 
 import com.badlogic.gdx.*
+import com.badlogic.gdx.Input.Keys
 import com.badlogic.gdx.utils.ScreenUtils
 import com.badlogic.gdx.utils.Timer
 import io.first2d.editor.model.*
@@ -41,12 +42,26 @@ class Studio(val host: Host) : KtxApplicationAdapter {
     lateinit var browser: Browser
     lateinit var scenePanel: ScenePanel
     lateinit var shell: Shell
+    val scriptEditor get() = _scriptEditor
+    private lateinit var _scriptEditor: io.first2d.editor.panels.ScriptEditor
     var player: Player? = null
         private set
     private var gameHost: GameHost? = null
     val stats = io.first2d.runtime.Stats()
     private val keys = object : KtxInputAdapter {
-        override fun keyDown(keycode: Int): Boolean = shortcut(keycode)
+        override fun keyDown(keycode: Int): Boolean =
+            if (::_scriptEditor.isInitialized && _scriptEditor.isOpen) scriptKey(keycode, false) else shortcut(keycode)
+        override fun keyTyped(character: Char): Boolean =
+            if (::_scriptEditor.isInitialized && _scriptEditor.isOpen) scriptKey(0, true, character) else false
+    }
+    /** The script editor owns the keyboard while it is open; typing must never reach a shortcut. */
+    private fun scriptKey(keycode: Int, typ: Boolean, character: Char = 0.toChar()): Boolean {
+        val editor = _scriptEditor
+        val ctrl = Gdx.input.isKeyPressed(Keys.CONTROL_LEFT) || Gdx.input.isKeyPressed(Keys.CONTROL_RIGHT)
+        val shift = Gdx.input.isKeyPressed(Keys.SHIFT_LEFT) || Gdx.input.isKeyPressed(Keys.SHIFT_RIGHT)
+        if (ctrl && !typ) return editor.handleShortcut(keycode, true, shift)
+        if (typ) return editor.handleKey(0, character)
+        return editor.handleKey(keycode, 0.toChar())
     }
     private var idle: Timer.Task? = null
     private var lastSave = 0L
@@ -81,6 +96,7 @@ class Studio(val host: Host) : KtxApplicationAdapter {
         gameHost = GameHost(Gdx.files.absolute(store.assets.absolutePath))
         hierarchy = Hierarchy(this); browser = Browser(this); inspector = Inspector(this)
         scenePanel = ScenePanel(this); shell = Shell(this)
+        _scriptEditor = io.first2d.editor.panels.ScriptEditor(this)
         updateInput()
         layout.save()
         lastSave = System.currentTimeMillis()
@@ -137,7 +153,15 @@ class Studio(val host: Host) : KtxApplicationAdapter {
     override fun render() {
         ScreenUtils.clear(.065f, .071f, .087f, 1f)
         ui.begin()
+        val modal = ::_scriptEditor.isInitialized && _scriptEditor.isOpen
+        // The editor is modal, so the panels behind it must not react to the click that lands in it.
+        if (modal) ui.blocked = true
         shell.draw()
+        if (modal) {
+            _scriptEditor.draw(io.first2d.editor.ui.Area(0, 0, ui.w, ui.h))
+            if (pointer.pressed) _scriptEditor.click(pointer.x, pointer.y)
+        }
+        ui.blocked = false
         if (player == null) scenePanel.sheetEditor.update(Gdx.graphics.deltaTime)
         attempt { ui.finish() }
         stats.sample(Gdx.graphics.deltaTime, doc.scene.entities.count { it.enabled }, renderer.draws,
@@ -146,7 +170,8 @@ class Studio(val host: Host) : KtxApplicationAdapter {
             lastSave = System.currentTimeMillis()
             attempt { save() }
         }
-        if (mobile) Gdx.graphics.isContinuousRendering = player?.paused == false || pointer.held
+        if (mobile) Gdx.graphics.isContinuousRendering = player?.paused == false || pointer.held ||
+            (::_scriptEditor.isInitialized && _scriptEditor.isOpen)
     }
     override fun pause() {
         player?.suspend()

@@ -9,7 +9,7 @@ shipping path is a red run rather than a slower game.
 ```
 
 It prints one `PASS` line per suite and exits non-zero on the first failure. The run currently
-covers **28 suites**:
+covers **29 suites**:
 
 | # | Suite | What it proves |
 |---|---|---|
@@ -40,7 +40,8 @@ covers **28 suites**:
 | 25 | frame statistics | rolling fps, worst frame, budgeted drops and peaks |
 | 26 | export staging / build plan | stage, manifest, AAB task, artifact lookup, redacted credentials |
 | 27 | performance budgets | measured tick, sampling, particle, visibility, IO and stats costs |
-| 28 | engine | fixed clock, ordering, duplicate ids, signal removal during dispatch, input edges |
+| 28 | script editor | buffer/caret invariants, undo and redo, joins, revert, validation, path guards |
+| 29 | engine | fixed clock, ordering, duplicate ids, signal removal during dispatch, input edges |
 
 ## What a suite may assume
 

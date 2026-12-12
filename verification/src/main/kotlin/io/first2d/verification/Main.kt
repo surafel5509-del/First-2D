@@ -8,6 +8,7 @@ fun main() {
     documentChecks()
     extensionChecks()
     gameChecks()
+    scriptEditorChecks(sampleRoot())
     samplePlaythroughChecks(sampleRoot())
     saveChecks()
     prefabChecks()

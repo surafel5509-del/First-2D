@@ -12,7 +12,7 @@ All of the following was exercised by executing code, not by inspection.
 | Project format | `PASS project / serialization / archive`: encode/decode round trip, format version gate, validation rejections, atomic save with `previous.json` recovery, `.f2d` archive allowlist and path rules |
 | Rendering math and Play isolation | `PASS camera / culling / isolated playback`: fit cameras, world/screen mapping, culling bounds, Play never mutates authoring data, scene switching at tick boundaries |
 | Editor transactions | `PASS editor / multi-object transactions`: per-edit validation, undo/redo, multi-selection edits, grouping, duplication |
-| Gameplay | `PASS movement / triggers / scripts`: Cloud Hop's own `Player.lua` drives Box2D motion, jumps only when grounded, destroys the coin sensor, plays `Audio/Pickup.wav`, and script errors/time limits are isolated |
+| Gameplay | `PASS movement / triggers / scripts`, `PASS cloud hop playthrough`: Cloud Hop's own `Player.lua` drives Box2D motion, jumps only when grounded, destroys the coin sensor, plays `Audio/Pickup.wav`; the shipped sample is played end to end — lands, runs, jumps, collects, updates the HUD counter and changes scene |
 | Fallback mover | `PASS mover / tiles / raycast`: AABB gravity, landing, tile overlap, downward/upward rays |
 | Engine | `PASS engine`: fixed 60 Hz clock with catch-up cap, ordering, duplicate-ID rejection, signal removal during dispatch, one-frame input edges |
 | Editor render | Studio rendered at 1440×900, 1000×480 (compact) and 720×1280 through a real GLES JNI context (`docs/screenshot-studio.png`, `docs/screenshot-studio-tablet.png`) |
@@ -23,6 +23,7 @@ All of the following was exercised by executing code, not by inspection.
 | Performance | `PASS performance budgets` (measured on 2 vCPU, JVM): 200-body tick 0.5 ms, 400-key sample 0.6 us, steady particle step 9 us, visibility vs 200 occluders 60 us, 136-entity document load/save 6.4/1.5 ms, stats sample 0.3 us |
 | Scripting API | `PASS script api surface`, `PASS script events`: every documented Lua function reaches its API method; `collision(other, began)` keeps both arguments; `emit` keeps its payload |
 | Scripting runtime | `PASS prefabs and spawning`, `PASS script timers`: prefab templates removed from the live scene, budgeted spawning with fresh ids and independent components; `after`/`every`/`cancel` under the instruction budget |
+| Script editing | `PASS script editor`: a modal Lua editor over the asset files — gutter, caret, undo/redo, revert, 256 KiB and 4000-line limits, and path guards that refuse to open or write outside `assets/` |
 | Saves and scripting | `PASS game saves`, `PASS script save api`: flat versioned format, rejects invalid JSON/version/keys/types without merging, atomic write, and Lua `save`/`load`/`erase` round trip through `update(dt)` |
 | Extensibility | `PASS component registry`: ordered, duplicate-rejecting component types drive the inspector's Add menu; every built-in type is present after add |
 | Export planning | `PASS export staging / build plan`: staged `data/`, manifest and res, `.properties` round trip, AAB using `bundleGameRelease`, artifact lookup, redacted secrets, rejection of missing/short credentials, XML escaping of app names |
