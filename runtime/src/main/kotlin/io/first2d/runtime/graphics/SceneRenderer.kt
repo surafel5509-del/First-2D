@@ -173,29 +173,16 @@ class SceneRenderer(private val resources: Resources) : Disposable {
     }
 
     /**
-     * Solid tile runs and sensor-free bodies inside the view become shadow casters. Runs are
-     * merged per row so a 60-tile floor is one rectangle, not sixty.
+     * Solid tile runs and sensor-free bodies inside the view become shadow casters. The merge and
+     * body rules live in `Occluders`; this only applies the view cull and reuses one list.
      */
     private fun collect(world: World, view: View) {
         occluders.clear()
         for (e in world.scene.entities) {
             if (!e.enabled) continue
             val tiles = e.tiles
-            if (tiles != null && tiles.solid) {
-                val size = tiles.size
-                for (row in 0 until tiles.rows) {
-                    var start = -1
-                    for (col in 0..tiles.columns) {
-                        val solid = col < tiles.columns && tiles.cells[row * tiles.columns + col] != 0
-                        if (solid && start < 0) start = col
-                        if (!solid && start >= 0) {
-                            val x = e.transform.x + start * size
-                            val y = e.transform.y + row * size
-                            occluders.add(floatArrayOf(x, y, ((col - start) * size).toFloat(), size.toFloat()))
-                            start = -1
-                        }
-                    }
-                }
+            if (tiles != null) {
+                io.first2d.systems.Occluders.tiles(tiles, e.transform.x, e.transform.y, occluders)
                 continue
             }
             val body = e.body ?: continue
@@ -203,7 +190,7 @@ class SceneRenderer(private val resources: Resources) : Disposable {
             val t = e.transform
             val w = body.width * abs(t.scaleX); val h = body.height * abs(t.scaleY)
             if (!view.visible(t.x, t.y, kotlin.math.max(w, h) * .71f)) continue
-            occluders.add(floatArrayOf(t.x - w / 2, t.y - h / 2, w, h))
+            io.first2d.systems.Occluders.body(e, occluders)
         }
     }
 

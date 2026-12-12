@@ -120,6 +120,24 @@ fun visibilityChecks() = suite("light visibility") {
     val fan = FloatArray((64 + 2) * 2)
     val f = io.first2d.systems.Shadows.fan(10f, 20f, 50f, 32, fan)
     check(f == 34 && fan[0] == 10f && fan[1] == 20f) { "Fan must start at the light centre" }
+    // Occluder collection merges tile runs per row and ignores sensors.
+    val layer = io.first2d.engine.TileLayer(columns = 8, rows = 2, size = 32).apply { solid = true }
+    for (col in 2..5) layer.cells[1 * 8 + col] = 3
+    val rects = ArrayList<FloatArray>()
+    io.first2d.systems.Occluders.tiles(layer, 100f, 50f, rects)
+    check(rects.size == 1) { "Four solid tiles in a row must merge into one rectangle, got ${rects.size}" }
+    check(rects[0].contentEquals(floatArrayOf(164f, 82f, 128f, 32f))) { "Merged run is misplaced: ${rects[0].toList()}" }
+    rects.clear()
+    check(!io.first2d.systems.Occluders.body(io.first2d.engine.Entity().apply {
+        body = io.first2d.engine.RigidBody().apply { sensor = true }
+    }, rects))
+    check(io.first2d.systems.Occluders.body(io.first2d.engine.Entity().apply {
+        transform.y = 10f
+        transform.scaleX = 2f
+        body = io.first2d.engine.RigidBody().apply { width = 20f; height = 10f }
+    }, rects))
+    check(rects[0].contentEquals(floatArrayOf(-20f, 5f, 40f, 10f))) { "Body occluder must honour scale: ${rects[0].toList()}" }
+
     // rectEdges reports segments; two rectangles are eight, and the buffer stays flat-sized.
     // Four floats per segment, so two rectangles need 8 * 4 floats of room.
     val edges = FloatArray(32)
