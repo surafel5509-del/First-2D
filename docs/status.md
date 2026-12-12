@@ -51,9 +51,10 @@ All of the following was exercised by executing code, not by inspection.
 
 These are real gaps. They are not stubs presented as features:
 
-1. **Animation authoring on device** — the timeline maths, frame selection and the panel are
-   written and compiled, but no frame has been drawn with the sheet editor open: the checks run
-   against a headless JVM without a GL surface.
+1. **Anything on screen** — the editor, the script editor, the mixer, the particle preview and the
+   scene viewport are compiled and their models are covered by suites, but no frame has ever been
+   drawn: this environment has no GL surface, no Xvfb and no Android device. Layout, hit-testing
+   and drawing code is reviewed, not observed.
 2. **Light and particle passes on a device** — geometry is verified as maths, and the passes are
    compiled, but they have not been rendered on Android hardware. Uniform precision, fill rate
    and shader compilation on mobile GPUs are unverified.
@@ -85,11 +86,11 @@ before it is a failed run.
 | 1 foundation and core | done: modules, ECS, fixed clock, project format, validation |
 | 2 rendering and scenes | done: scene renderer, cameras, culling, parallax, HUD |
 | 3 professional editor | done: docks, hierarchy, inspector, transactions, responsive layout |
-| 4 asset browser and sprite sheets | done: index, thumbnails, slicing, sheet editor |
+| 4 asset browser and sprite sheets | done: index, thumbnails, slicing, sheet editor, text and Lua editor |
 | 5 animation and tilemap editors | done: timeline, keyframes, tile painting, autotiling |
 | 6 Box2D physics | done: bodies, filters, joints, sensors, raycasts, debug draw |
-| 7 audio, particles, lighting | done: buses and fades, pool rendering, exact-visibility light map |
+| 7 audio, particles, lighting | done: buses and fades, mixer with audition, live emitter preview, exact-visibility light map |
 | 8 scripting and UI editor | done: sandboxed Lua API, HUD canvas with drag/resize |
 | 9 debugger, profiler, extensibility | done: overlay, sim stepping, measured budgets, component registry |
-| 10 Android export | pipeline written and its planning staged/verified; the Gradle build and a signed APK/AAB remain unverified here |
+| 10 Android export | pipeline written, staged layout pinned by `PASS staging contract`, a game build without a stage refused; the Gradle build and a signed APK/AAB remain unverified here |
 | 11 integration and optimization | benchmarks in place; device matrix, thermal and lifecycle testing remain open |
