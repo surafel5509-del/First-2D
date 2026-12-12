@@ -24,6 +24,30 @@ jobs:
           "$sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
       - name: Run JVM tests
         run: ./gradlew :engine:test :projects:test :editor:test :export:test --stacktrace
+      - name: Report Gradle test failures
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+          reports = glob.glob('**/build/test-results/**/*.xml', recursive=True)
+          summary = ['## Gradle test diagnostics']
+          for path in reports:
+              try:
+                  root = ET.parse(path).getroot()
+              except ET.ParseError:
+                  continue
+              for case in root.iter('testcase'):
+                  failure = case.find('failure')
+                  if failure is not None:
+                      detail = (failure.get('message') or failure.text or '').strip()
+                      summary.append(f"- **{case.get('classname')}.{case.get('name')}** ({path}): {detail[:900]}")
+          text = chr(10).join(summary) if len(summary) > 1 else 'No JUnit failure XML found; inspect Gradle compilation/configuration output.'
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+              f.write(text + chr(10))
+          for line in summary[1:]:
+              print('::error::' + line)
+          print(text)
+          PY
       - name: Assemble editor APK and embedded standalone player
         run: ./gradlew :app:assembleDebug --stacktrace
       - name: Verify editor signature and embedded player
