@@ -21,15 +21,17 @@ import kotlin.math.abs
  */
 fun particleProChecks() = suite("particle pro controls") {
     val scene = Scene()
-    val emitter = scene.add("Sparks").apply { emitter = Emitter().apply { rate = 0f; burst = 0 } }
-    val spec = emitter.emitter!!
+    // The burst is driven by the suite, so the emitter itself only supplies the parameters.
+    val spark = scene.add("Sparks")
+    val spec = Emitter().apply { rate = 0f; burst = 0 }
+    spark.emitter = spec
     val pool = Particles(seed = 7)
-    val lookup: (Int) -> Emitter? = { if (it == emitter.id) spec else null }
+    val lookup: (Int) -> Emitter? = { if (it == spark.id) spec else null }
 
     // Cap: burst asks for far more than maxParticles allows, and never exceeds it.
     spec.maxParticles = 40
-    pool.burst(emitter.id, 0f, 0f, spec, 500)
-    check(pool.count(emitter.id) == 40) { "maxParticles must cap a burst, got ${pool.count(emitter.id)}" }
+    pool.burst(spark.id, 0f, 0f, spec, 500)
+    check(pool.count(spark.id) == 40) { "maxParticles must cap a burst, got ${pool.count(spark.id)}" }
     pool.clear()
 
     // Angle and spread: a 0 spread sends every particle along the emitter angle.
@@ -37,8 +39,8 @@ fun particleProChecks() = suite("particle pro controls") {
     spec.angle = 0f; spec.spread = 0f; spec.speed = 100f; spec.speedSpread = 0f
     spec.gravity = 0f; spec.wind = 0f; spec.damping = 0f
     spec.life = 10f; spec.lifeSpread = 0f; spec.startSize = 10f; spec.endSize = 10f
-    pool.burst(emitter.id, 0f, 0f, spec, 4)
-    check(pool.count(emitter.id) == 4)
+    pool.burst(spark.id, 0f, 0f, spec, 4)
+    check(pool.count(spark.id) == 4)
     // Straight along +x: the first tick moves it right and not up.
     pool.step(.1f, lookup)
     check(pool.x(0) > 5f && abs(pool.y(0)) < .001f) { "angle 0 must travel along +x" }
@@ -46,14 +48,14 @@ fun particleProChecks() = suite("particle pro controls") {
 
     // Angle 90 is straight up, the historical default behaviour.
     spec.angle = 90f
-    pool.burst(emitter.id, 0f, 0f, spec, 1)
+    pool.burst(spark.id, 0f, 0f, spec, 1)
     pool.step(.1f, lookup)
     check(pool.y(0) > 5f && abs(pool.x(0)) < .001f) { "angle 90 must travel along +y" }
     pool.clear()
 
     // Gravity, wind and damping each act on their own axis and in their own direction.
     spec.angle = 0f; spec.gravity = -500f
-    pool.burst(emitter.id, 0f, 0f, spec, 1)
+    pool.burst(spark.id, 0f, 0f, spec, 1)
     pool.step(.1f, lookup)
     check(pool.speed(0) > 0f)
     val falling = pool.y(0)
@@ -61,14 +63,14 @@ fun particleProChecks() = suite("particle pro controls") {
     pool.clear()
 
     spec.gravity = 0f; spec.wind = 300f; spec.damping = 0f; spec.speed = 0f
-    pool.burst(emitter.id, 0f, 0f, spec, 1)
+    pool.burst(spark.id, 0f, 0f, spec, 1)
     pool.step(.1f, lookup)
     check(pool.x(0) > 0f) { "positive wind must push along +x" }
     pool.clear()
 
     // Damping only ever removes speed, and never produces a negative velocity.
     spec.wind = 0f; spec.speed = 200f; spec.damping = 6f
-    pool.burst(emitter.id, 0f, 0f, spec, 1)
+    pool.burst(spark.id, 0f, 0f, spec, 1)
     val start = pool.speed(0)
     repeat(20) { pool.step(.016f, lookup) }
     check(pool.speed(0) < start) { "damping must slow a particle: $start -> ${pool.speed(0)}" }
@@ -77,7 +79,7 @@ fun particleProChecks() = suite("particle pro controls") {
 
     // Radius spreads spawn positions around the origin without moving the average far off.
     spec.radius = 40f; spec.speed = 0f; spec.damping = 0f
-    pool.burst(emitter.id, 100f, 100f, spec, 64)
+    pool.burst(spark.id, 100f, 100f, spec, 64)
     var far = 0f
     var near = 1e9f
     for (i in 0 until pool.live) {
@@ -93,23 +95,23 @@ fun particleProChecks() = suite("particle pro controls") {
     // Prewarm fills immediately, up to the cap, so an ambient effect does not fade up from zero.
     spec.radius = 0f; spec.rate = 60f; spec.prewarm = 1f; spec.maxParticles = 512
     spec.life = 3f; spec.lifeSpread = 0f
-    pool.prewarm(emitter.id, 0f, 0f, spec)
-    check(pool.count(emitter.id) > 40) { "prewarm must fill the emitter, got ${pool.count(emitter.id)}" }
-    check(pool.count(emitter.id) <= spec.maxParticles)
+    pool.prewarm(spark.id, 0f, 0f, spec)
+    check(pool.count(spark.id) > 40) { "prewarm must fill the emitter, got ${pool.count(spark.id)}" }
+    check(pool.count(spark.id) <= spec.maxParticles)
     pool.clear()
 
     // A paused emitter emits nothing, and a rate of zero is not an error.
     spec.prewarm = 0f; spec.playing = false; spec.rate = 100f
-    repeat(10) { pool.emit(emitter.id, 0f, 0f, spec, .1f) }
+    repeat(10) { pool.emit(spark.id, 0f, 0f, spec, .1f) }
     check(pool.live == 0) { "a stopped emitter must not emit" }
     spec.playing = true; spec.rate = 0f
-    repeat(10) { pool.emit(emitter.id, 0f, 0f, spec, .1f) }
+    repeat(10) { pool.emit(spark.id, 0f, 0f, spec, .1f) }
     check(pool.live == 0)
     pool.clear()
 
     // Ramp shapes the colour position, and RANDOM gives each particle a stable one.
     spec.rate = 1f; spec.playing = true
-    pool.burst(emitter.id, 0f, 0f, spec, 1)
+    pool.burst(spark.id, 0f, 0f, spec, 1)
     check(pool.rampAt(0, Ramp.INSIDE_OUT) < .01f) { "a fresh particle starts at the from-colour" }
     check(abs(pool.rampAt(0, Ramp.OUTSIDE_IN) - 1f) < .01f) { "OUTSIDE_IN starts at the to-colour" }
     check(abs(pool.rampAt(0, Ramp.FADE_IN)) < .01f && abs(pool.rampAt(0, Ramp.FLASH)) < .01f)
@@ -123,7 +125,9 @@ fun particleProChecks() = suite("particle pro controls") {
     // Determinism: the same seed and the same inputs produce the same particles.
     fun sample(): List<Float> {
         val a = Scene()
-        val e = a.add("p").apply { emitter = Emitter().apply { rate = 0f; spread = 180f; speedSpread = .5f } }
+        val e = a.add("p")
+        val spec2 = Emitter().apply { rate = 0f; spread = 180f; speedSpread = .5f }
+        e.emitter = spec2
         val p = Particles(seed = 99)
         p.burst(e.id, 0f, 0f, e.emitter!!, 20)
         p.step(.05f) { e.emitter }
