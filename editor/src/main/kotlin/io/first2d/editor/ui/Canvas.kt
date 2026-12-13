@@ -26,14 +26,15 @@ open class Canvas : Disposable {
         return texture.apply { setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear) }
     }
 
-    private val pixel = texture("first2d/pixel.png")
-    private val round = texture("studio/round.png")
+    // Paths are relative to the resources root; Builtin supplies the "first2d/" prefix itself.
+    private val pixel = texture("pixel.png")
+    private val round = texture("round.png")
     private val box = NinePatch(round, 15, 15, 15, 15).apply { scale(.34f, .34f) }
-    private val atlas = texture("studio/icons.png")
-    private val brand = texture("studio/brand.png")
+    private val atlas = texture("icons.png")
+    private val brand = texture("brand.png")
     private val icons = HashMap<String, TextureRegion>()
     private val fonts = listOf("ui", "bold").map { name ->
-        val file = Builtin.handle("first2d/$name.fnt")
+        val file = Builtin.handle("$name.fnt")
         val font = file?.let { runCatching { BitmapFont(it, false) }.getOrNull() }
             ?: runCatching { BitmapFont() }.getOrNull()
             ?: error("No font available for the Studio")
@@ -50,7 +51,7 @@ open class Canvas : Disposable {
 
     init {
         // Without the manifest the atlas still draws, it is just addressed by index only.
-        Builtin.read("studio/icons.txt")?.lines()?.forEachIndexed { i, key ->
+        Builtin.read("icons.txt")?.lines()?.forEachIndexed { i, key ->
             if (key.isNotBlank()) icons[key] = TextureRegion(atlas, i % 16 * 44 + 2, i / 16 * 44 + 2, 40, 40)
         }
         icons["brand"] = TextureRegion(brand)

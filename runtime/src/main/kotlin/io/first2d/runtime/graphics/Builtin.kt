@@ -27,19 +27,28 @@ object Builtin {
     /** Where `runtime/src/main/resources` is mounted inside the APK. */
     const val ROOT = "first2d/"
 
+    /** Where `editor/src/main/resources` is mounted; the Studio's own chrome lives here. */
+    const val STUDIO = "studio/"
+
     /** Distinguishes "not resolved yet" from "asked and failed". */
     private val cache = HashMap<String, FileHandle?>()
 
-    /** The handle backing [path] (relative to [ROOT]), or null when no location provides it. */
+    /** The handle backing [path], or null when no location provides it. */
     fun handle(path: String): FileHandle? = cache.getOrPut(path) { resolve(path) }
 
     private fun resolve(path: String): FileHandle? {
-        val name = ROOT + path
-        // On Android the asset manager is the only reader that can open files inside the APK.
-        val internal = runCatching { Gdx.files?.internal(name) }.getOrNull()
-        if (internal != null && exists(internal)) return internal
-        val classpath = runCatching { Gdx.files?.classpath(name) }.getOrNull()
-        if (classpath != null && exists(classpath)) return classpath
+        // The engine's resources sit under "first2d/" and the Studio's under "studio/", and a
+        // caller may pass either a bare name or an already rooted one. Every candidate is tried,
+        // so a doubled or missing prefix cannot silently miss.
+        val names = if (path.startsWith(ROOT) || path.startsWith(STUDIO)) listOf(path)
+        else listOf(ROOT + path, STUDIO + path)
+        for (name in names) {
+            // On Android the asset manager is the only reader that can open files inside the APK.
+            val internal = runCatching { Gdx.files?.internal(name) }.getOrNull()
+            if (internal != null && exists(internal)) return internal
+            val classpath = runCatching { Gdx.files?.classpath(name) }.getOrNull()
+            if (classpath != null && exists(classpath)) return classpath
+        }
         return null
     }
 

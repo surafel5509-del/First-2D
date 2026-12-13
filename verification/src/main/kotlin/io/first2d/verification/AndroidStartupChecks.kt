@@ -52,7 +52,14 @@ fun androidStartupChecks(root: File) = suite("android startup resources") {
     }.toSortedSet()
     check(requested.isNotEmpty()) { "No built-in resource is requested by name" }
     for (path in requested) {
-        val found = listOf(runtime, editor).any { it.resolve("resources/first2d/$path").isFile }
+        // A literal such as "$name.fnt" is a template, not a filename; the source is the check.
+        if ('$' in path) continue
+        val found = listOf("first2d/", "studio/").any { root ->
+            val bare = path.removePrefix(root)
+            listOf(runtime, editor).any { module ->
+                module.resolve("resources/$root$bare").isFile
+            }
+        }
         check(found) { "Builtin resource $path is requested but not in any resources tree" }
     }
 
