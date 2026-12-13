@@ -72,6 +72,9 @@ jobs:
           log="$RUNNER_TEMP/suites.log"
           # Compiler diagnostics first: only ten annotations survive, and they are the whole point.
           grep -E "^e: " "$log" | head -6 | sed 's/^/::error::/' || true
+          # A suite assertion prints its own name, which a compiler diagnostic never carries.
+          grep -E "^FAILED SUITE" "$log" | head -4 | sed 's/^/::error::/' || true
+          grep -E "^FAIL " "$log" | head -2 | sed 's/^/::error::/' || true
           grep -E "^(Exception in thread|java\.lang\.|IllegalState|AssertionError)" "$log" | head -3 | sed 's/^/::error::/' || true
           grep -E "^> Task .*FAILED" "$log" | head -1 | sed 's/^/::error::/' || true
       - name: Upload suite log

@@ -71,8 +71,20 @@ fun main(args: Array<String>) {
     }
 }
 
+/**
+ * Runs one labelled suite. A failure is rethrown with the suite name attached, because the only
+ * readable trace of a CI failure in this repository is a handful of error annotations: a bare
+ * "IllegalStateException: 40" says nothing about which suite produced it.
+ */
 fun suite(label: String, body: () -> Unit) {
-    body()
+    try {
+        body()
+    } catch (ex: Throwable) {
+        val message = ex.message ?: ex.javaClass.simpleName
+        println("FAIL $label")
+        println("FAILED SUITE: $label: $message")
+        throw IllegalStateException("[$label] $message", ex)
+    }
     println("PASS $label")
 }
 
