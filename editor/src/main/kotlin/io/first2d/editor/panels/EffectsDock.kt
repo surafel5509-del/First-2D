@@ -11,8 +11,8 @@ import io.first2d.engine.*
  * common task ("I want a fire on this torch"). A preset writes every field, so the result is a
  * complete effect rather than a set of numbers a designer still has to discover.
  */
-internal fun Browser.effects(a: Area) = with(ui) {
-    val selection = doc.primary ?: doc.scene.entities.lastOrNull { it.emitter != null }
+internal fun Browser.effects(a: Area) = with(app.ui) {
+    val selection = app.doc.primary ?: app.doc.scene.entities.lastOrNull { it.emitter != null }
     val target = selection?.takeIf { it.emitter != null }
 
     text("Particle library", a.x + 18, a.y + 21, 200, Ink.TEXT, 13, true)
@@ -58,7 +58,7 @@ internal fun Browser.effects(a: Area) = with(ui) {
             if (em == null) {
                 app.report("Select an emitter first, or add one from Create")
             } else {
-                doc.edit { preset.apply(em) }
+                app.doc.edit { preset.apply(em) }
                 app.report("${preset.name} applied to ${target.name}")
             }
         }
