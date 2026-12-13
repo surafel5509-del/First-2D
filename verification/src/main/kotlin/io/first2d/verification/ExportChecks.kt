@@ -193,7 +193,9 @@ fun androidResourceChecks(root: File) = suite("android resources") {
     fun read(path: String): String {
         val file = android.resolve(path)
         check(file.isFile) { "Missing $path" }
-        return file.readText()
+        // XML comments explain the layout and often name the very strings checked below, so they
+        // are removed before anything is asserted about the markup.
+        return file.readText().replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
     }
     // Launcher icons are required by both manifests; one density is enough to prove the tree exists.
     val icons = android.resolve("src/main/res").listFiles()?.filter { it.name.startsWith("mipmap") }?.toList().orEmpty()
