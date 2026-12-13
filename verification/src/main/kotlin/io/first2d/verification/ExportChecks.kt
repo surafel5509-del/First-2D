@@ -196,7 +196,7 @@ fun androidResourceChecks(root: File) = suite("android resources") {
         return file.readText()
     }
     // Launcher icons are required by both manifests; one density is enough to prove the tree exists.
-    val icons = android.resolve("src/editor/res").listFiles()?.filter { it.name.startsWith("mipmap") }?.toList().orEmpty()
+    val icons = android.resolve("src/main/res").listFiles()?.filter { it.name.startsWith("mipmap") }?.toList().orEmpty()
     check(icons.isNotEmpty()) { "No mipmap directories for the launcher icon" }
     for (dir in icons) {
         check(File(dir, "ic_launcher.png").isFile) { "${dir.name} has no ic_launcher.png" }
@@ -215,6 +215,14 @@ fun androidResourceChecks(root: File) = suite("android resources") {
     check(!File(android, "src/game/res/values/strings.xml").exists()) {
         "The game flavor must not ship its own strings.xml; it duplicates the staged one"
     }
+    // main provides icons and themes only; an app_name there would collide with both flavors.
+    check(!File(android, "src/main/res/values/strings.xml").exists()) {
+        "main must not define app_name: the editor and the stage each provide one"
+    }
+    // The editor's own values must be attached to the editor source set, never to main.
+    val script = read("build.gradle.kts")
+    val mainBlock = script.substringAfter("getByName(\"main\")").substringBefore("getByName(\"editor\")")
+    check("src/editor/res" !in mainBlock) { "The editor's values leaked into main, and so into the game" }
     check(read("src/editor/res/values/strings.xml").contains("First2D Studio"))
     // The activity each manifest launches must exist in that flavor's sources.
     check("io.first2d.android.GameActivity" in read("src/game/AndroidManifest.xml"))

@@ -75,10 +75,10 @@ jobs:
         if: failure()
         run: |
           log="$RUNNER_TEMP/suites.log"
-          # The Gradle failure block is the useful part; task lines above it are noise.
-          awk '/^FAILURE: Build failed/{p=1} p' "$log" | head -40 | sed 's/^/::error::/' || true
-          grep -E "^(e: |error:|Caused by:|> Task .*FAILED)" "$log" | head -20 | sed 's/^/::error::/' || true
-          grep -E "^(Exception in thread|java\.lang\.|IllegalState)" "$log" | head -10 | sed 's/^/::error::/' || true
+          # Compiler diagnostics first: only ten annotations survive, and they are the whole point.
+          grep -E "^e: " "$log" | head -6 | sed 's/^/::error::/' || true
+          grep -E "^(Exception in thread|java\.lang\.|IllegalState|AssertionError)" "$log" | head -3 | sed 's/^/::error::/' || true
+          grep -E "^> Task .*FAILED" "$log" | head -1 | sed 's/^/::error::/' || true
       - name: Upload suite log
         if: failure()
         uses: actions/upload-artifact@v4
