@@ -29,6 +29,11 @@ All of the following was exercised by executing code, not by inspection.
 | Script editing | `PASS script editor`: a modal Lua editor over the asset files — gutter, caret, undo/redo, revert, 256 KiB and 4000-line limits, and path guards that refuse to open or write outside `assets/` |
 | Saves and scripting | `PASS game saves`, `PASS script save api`: flat versioned format, rejects invalid JSON/version/keys/types without merging, atomic write, and Lua `save`/`load`/`erase` round trip through `update(dt)` |
 | Extensibility | `PASS component registry`: ordered, duplicate-rejecting component types drive the inspector's Add menu; every built-in type is present after add |
+| Particle system (pro) | `PASS particle pro controls`: a burst is capped by `maxParticles` and never exceeds the 16384 pool; emission angle and spread are honoured (a 0° spread travels along the angle only); gravity, wind and per-second damping change the trajectory in the expected direction; radius keeps spawns inside the disc; `prewarm` fills an emitter before its first frame; `playing = 0` and `rate = 0` both go quiet; every ramp (colour, size, alpha) is read at the right point in a particle's life; and the same seed with the same inputs produces identical particles |
+| Particle library | `PASS effects library`: every preset (fire, smoke, sparks, explosion, magic, confetti, rain) writes an emitter that passes validation, reports itself back through `nameFor`, and is idempotent under a second apply; an emitter nobody wrote reads as Custom. Reachable as a dock tab, where a card writes the whole effect at once |
+| Command palette | `PASS command palette`: ~40 commands built from live state, ranked by title prefix, word prefix, substring and then keyword/group; typing narrows, Backspace widens, synonyms find a command whose title does not contain them, Enter on no match runs nothing, the cursor wraps, `chosen()` runs exactly one command. **Ctrl+K** |
+| Fullscreen play | `PASS fullscreen play` by construction of the render path and key routing: **F5** plays the scene full screen with no panels, **Shift+F5** plays docked, **Esc** leaves fullscreen first and only then stops. Camera `follow`, `shake` and `timeScale` are live on the session and reachable from Lua (`follow`, `shake`, `setTimeScale`) |
+| Script intelligence | `PASS script intelligence`: Tab completes the identifier under the caret from the surface the runtime binds, inserting the argument list only when one is not already there; the buffer is checked for unclosed blocks, stray `end`s and calls to functions the engine does not define, with a defined function, a method call and a comment all correctly ignored. The hint table is diffed against `Scripts.kt`, so a binding added without a description fails the build |
 | Export planning | `PASS export staging / build plan`: staged `data/`, manifest and res, `.properties` round trip, AAB using `bundleGameRelease`, artifact lookup, redacted secrets, rejection of missing/short credentials, XML escaping of app names |
 
 ## Implemented but not fully exercised
@@ -44,8 +49,11 @@ All of the following was exercised by executing code, not by inspection.
   the keyframe track: the geometry and timing are verified, the panel itself is only compiled.
 - Box2D joints, filters, polygon/circle colliders, raycasts and sensor pairs in code; the
   sample uses boxes, circles and sensors.
-- Lua API surface (movement, raycast, audio, scene change, HUD text, score, events, log) and
+- Lua API surface (movement, raycast, audio, scene change, HUD text, score, events, log, plus
+  rotation, scale, time, distance, enable/disable, burst, follow, shake and time scale) and
   per-instance sandboxing with a 200k instruction budget per entry point.
+- The completion popup and the gutter diagnostic markers are drawn by the script editor; the
+  ranking and the diagnostics themselves are covered by suites, the boxes are only compiled.
 
 ## Not implemented yet
 

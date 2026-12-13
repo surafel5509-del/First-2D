@@ -42,6 +42,36 @@ and for exported APK/AAB builds.
 Emitters simulate in the viewport while you edit them, so rate, life, spread, gravity and the two
 colour stops are judged by eye rather than by number. The preview uses the runtime particle pool.
 
+### Particles
+
+An emitter is a full effect, not a spawn rate: emission **angle** and **spread**, per-second
+**damping**, **wind**, a disc **radius**, **gravity scale**, a colour/size/alpha **ramp** over the
+particle's life, **pulse** for a pulsing rate, `prewarm` to start mid-effect, `playing` to pause and
+`maxParticles` to cap the cost. Presets (**fire, smoke, sparks, explosion, magic, confetti, rain**)
+write every field at once and are one tap away in the **Effects** tab of the bottom dock; the card
+shows which preset the selected emitter currently matches, or `Custom`. The same seed and inputs
+always produce the same particles, so an effect is reproducible.
+
+### Play mode
+
+**F5** plays the scene full screen with no panels, **Shift+F5** plays in the docked viewport, and
+**Esc** leaves full screen first and only then stops. Framing and feel are scriptable: `follow(id)`
+points the camera at an object, `shake(amplitude, seconds)` shakes it, and `setTimeScale(s)` slows
+or freezes the simulation for hit-stop.
+
+### Shortcuts
+
+| Key | Action |
+| --- | --- |
+| `Ctrl+K` | Command palette — every action, ranked as you type |
+| `F5` / `Shift+F5` | Play full screen / play docked |
+| `Space` / `P` | Pause or resume |
+| `Esc` | Leave full screen, then stop |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
+
+The palette is the fast path for the whole editor: it is built from live state, so a command that
+cannot run right now is simply not offered.
+
 ## Scripting at a glance
 
 Scripts are Lua files attached to an object; they run inside a bounded interpreter with a
@@ -50,6 +80,12 @@ value-only API and no file, package or Java access. Write them in the built-in e
 line-number gutter, undo/redo (`Ctrl+Z`/`Ctrl+Y`), indent with `Tab`, revert to the file on disk
 and `Ctrl+S` to save. Closing with unsaved changes is refused rather than silently discarded, and
 while it is open the scene cannot be edited and Play cannot start.
+
+The editor knows the API: **Tab** completes the identifier under the caret from the functions the
+runtime actually binds, showing each one's signature, and inserts the argument list only when you
+have not already started one. The gutter marks lines with an unclosed block or a call to a function
+the engine does not define, and the status bar names the first problem. Both the hint table and the
+binding list are checked against `Scripts.kt` by a suite, so the two cannot drift apart.
 
 ```lua
 function update(dt)
