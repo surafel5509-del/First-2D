@@ -44,7 +44,7 @@ abstract class CanvasScreen(private val redraw: (Long) -> Unit) {
     fun key(key: String, down: Boolean): Boolean {
         val game = game ?: return false
         when (key) {
-            "left", "right", "jump", "down", "up" -> if (running) {
+            "left", "right", "jump", "down", "up", "fire" -> if (running) {
                 val button = if (key == "up" && !game.scene.world.topDown) Button.JUMP else Button.valueOf(key.uppercase())
                 game.input.key(button, down)
             }

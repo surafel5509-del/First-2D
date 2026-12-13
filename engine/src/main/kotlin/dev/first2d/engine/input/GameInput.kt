@@ -1,6 +1,6 @@
 package dev.first2d.engine.input
 
-enum class Button { LEFT, RIGHT, JUMP, UP, DOWN }
+enum class Button { LEFT, RIGHT, JUMP, UP, DOWN, FIRE }
 
 /** Separate keyboard and touch sources so releasing one doesn't cancel the other. */
 class GameInput {

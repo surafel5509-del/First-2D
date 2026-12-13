@@ -79,6 +79,22 @@ class GameBuilderTest {
         }
     }
 
+    @Test fun tankCommandExportsItsBundledSpritesLuaAndWorldMode() {
+        val tank = Template.TANK.create("Tank package").copy(
+            config = GameConfig("Tank Command", "com.studio.tankcommand", Orientation.LANDSCAPE))
+        val identity = ephemeralKey()
+        val apk = GameBuilder(::open).build(tank, identity, tmp) {}
+        ZipFile(apk).use { zip ->
+            for (asset in listOf("tank_blue", "tank_red", "tank_shell", "tank_base"))
+                assertNotNull(zip.getEntry("assets/sprites/$asset.png"), "$asset is bundled")
+            val encoded = zip.getInputStream(zip.getEntry("assets/game.json")).use { it.readBytes().decodeToString() }
+            val restored = ProjectJson.decode(encoded)
+            assertTrue(restored.scene.world.tankShooter)
+            assertEquals(4, restored.scene.objects.count { it.role == dev.first2d.engine.scene.Role.HAZARD })
+        }
+        apk.delete()
+    }
+
     @Test fun validationBeforeBuilding() {
         for (bad in listOf("", "no_dot", "1.game", "my..game", "dev.first2d.app", "game.foo-bar")) {
             assertFails { validateGame(project.copy(config = GameConfig("Game", bad))) }

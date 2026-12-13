@@ -7,8 +7,22 @@ import kotlin.math.abs
 import kotlin.test.*
 
 class TemplateTest {
+    @Test fun tankCommandShipsTheRuntimeSystemsArtLightingAndScript() {
+        val project = Template.TANK.create("Operation")
+        val scene = project.scene
+        assertTrue(scene.world.topDown && scene.world.tankShooter)
+        assertEquals(4, scene.objects.count { it.role == Role.HAZARD })
+        assertEquals(3, scene.lights.size)
+        assertTrue(scene.luaScript.contains("on_start"))
+        assertTrue(project.spritePath("tank_blue")!!.endsWith("tank_blue.png"))
+        val restored = ProjectJson.decode(ProjectJson.encode(project))
+        assertEquals(scene.world, restored.scene.world)
+        assertEquals(scene.luaScript, restored.scene.luaScript)
+        assertEquals(scene.lights, restored.scene.lights)
+    }
+
     @Test fun allExamplesCanBeCompletedWithJustMovementAndJump() {
-        for (template in Template.entries.drop(1)) {
+        for (template in Template.entries.drop(1).filter { it != Template.TANK }) {
             val project = template.create(template.title)
             val game = Game(project.scenes, 0)
             var time = 0L

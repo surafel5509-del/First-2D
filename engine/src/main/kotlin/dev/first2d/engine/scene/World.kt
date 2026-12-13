@@ -12,10 +12,12 @@ data class World(
     val jump: Int = 680,
     val gravity: Int = 1600,
     val topDown: Boolean = false,
+    val tankShooter: Boolean = false,
 ) {
     init {
         require(width in 960..15360 && height in 540..8640) { "World size is out of range." }
         require(speed in 30..1200 && jump in 100..1800 && gravity in 100..4800) { "Invalid controller settings." }
+        require(!tankShooter || topDown) { "Tank-shooter mode requires top-down movement." }
     }
     val bounds = Box(0f, 0f, width.toFloat(), height.toFloat())
     fun window(target: Point): Box {

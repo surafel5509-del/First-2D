@@ -9,10 +9,13 @@ import kotlin.math.min
 internal fun Studio.templates(ui: Ui) = with(ui) {
     s.text("Templates", content.x, content.y + 24f, 28f, Theme.text, Weight.BOLD)
     s.text("Start with an editable example.", content.x, content.y + 59f, 17f, Theme.muted)
-    val width = (content.w - 2 * gap) / 3
-    val height = min(width * .91f, content.h - 90f)
-    Template.entries.drop(1).forEachIndexed { index, value ->
-        val area = Box(content.x + index * (width + gap), content.y + 90f, width, height)
+    val entries = Template.entries.drop(1)
+    val columns = if (content.w >= 900f) 4 else 2
+    val rows = (entries.size + columns - 1) / columns
+    val width = (content.w - (columns - 1) * gap) / columns
+    val height = min(width * .91f, (content.h - 90f - (rows - 1) * gap) / rows)
+    entries.forEachIndexed { index, value ->
+        val area = Box(content.x + index % columns * (width + gap), content.y + 90f + index / columns * (height + gap), width, height)
         panel(area)
         val picture = area.copy(h = area.h - 112f)
         s.clipped(area, 14f) { art(value.backdrop.image, picture) }
@@ -34,7 +37,8 @@ internal fun Studio.newProject(ui: Ui) = with(ui) {
     s.text("Choose a starter", grid.x, grid.y + 16f, 19f, Theme.text, Weight.MEDIUM)
     val top = grid.y + 46f
     val width = (grid.w - gap) / 2
-    val height = (grid.bottom - top - gap) / 2
+    val rows = (Template.entries.size + 1) / 2
+    val height = (grid.bottom - top - (rows - 1) * gap) / rows
     Template.entries.forEachIndexed { i, option ->
         val cell = Box(grid.x + i % 2 * (width + gap), top + i / 2 * (height + gap), width, height)
         val selected = option == template

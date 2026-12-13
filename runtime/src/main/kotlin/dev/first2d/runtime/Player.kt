@@ -27,7 +27,7 @@ class Player(project: Project, output: AudioOutput, private val editor: Boolean,
         s.clipped(stage) {
             renderer.sky(s, stage, game.scene, window)
             var terrainDrawn = false
-            for (obj in game.objects) {
+            for (obj in game.renderObjects()) {
                 if (!terrainDrawn && obj.layer != dev.first2d.engine.scene.Layer.BACK) {
                     if (!renderer.terrain(s, camera, game.scene.tiles, debugger?.outlineTiles == true)) missing = true
                     terrainDrawn = true
@@ -52,7 +52,12 @@ class Player(project: Project, output: AudioOutput, private val editor: Boolean,
         s.text(exitLabel, box.x + 43f, box.cy, 16f, Theme.text, Weight.MEDIUM)
         controls.hit(box, exitLabel) { exit() }
         feedback(box)
-        if (game.total > 0) {
+        if (game.scene.world.tankShooter) {
+            val statusBox = box.translate(box.w + 10f, 0f).copy(w = 250f)
+            s.rect(statusBox, glass, 11f)
+            label("♥ ${game.tankLives}   Hostiles ${game.tankKills}/${game.tankEnemies}   Cache ${game.score}/${game.total}",
+                statusBox.x + 12f, statusBox.cy, statusBox.w - 20f, 14f, Theme.text, Weight.BOLD)
+        } else if (game.total > 0) {
             val score = box.translate(box.w + 10f, 0f).copy(w = 104f)
             s.rect(score, glass, 11f)
             s.image("sprites/gem.png", score.copy(w = 44f).centered(24f), smooth = false)
@@ -100,6 +105,13 @@ class Player(project: Project, output: AudioOutput, private val editor: Boolean,
         if (game.scene.world.topDown) {
             padButton(w - pad - 2 * size - 12f, Button.UP, "arrow-up", "Up")
             padButton(w - pad - size, Button.DOWN, "arrow-down", "Down")
+            if (game.scene.world.tankShooter) {
+                val fire = Box(w - pad - size, h - pad - size * 2 - 14f, size, size)
+                s.rect(fire, if (game.input.held(Button.FIRE)) Theme.accent else glass, 23f)
+                s.text("FIRE", fire.cx, fire.cy, 13f,
+                    if (game.input.held(Button.FIRE)) Theme.bg else Theme.text, Weight.BOLD, Align.CENTER)
+                controls.hit(fire, "Fire", hold = { game.input.touch(Button.FIRE, it) })
+            }
         } else padButton(w - pad - size, Button.JUMP, "arrow-up", "Jump")
     }
 

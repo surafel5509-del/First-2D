@@ -27,6 +27,7 @@ internal fun Workspace.showSheet(ui: Ui, state: Sheet) = with(ui) {
         Sheet.PREFABS -> prefabs(ui)
         Sheet.COMPONENTS -> componentEditor(ui)
         Sheet.WORLD -> worldPanel(ui)
+        Sheet.LIGHTING -> lightingPanel(ui)
         Sheet.SCENES -> scenes(ui)
         Sheet.ASSETS -> assets(ui)
         Sheet.AUDIO -> sounds(ui)

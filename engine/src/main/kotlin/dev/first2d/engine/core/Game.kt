@@ -37,6 +37,16 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
     private var luaScript: LuaScriptRuntime? = null
     private val scriptTransforms = mutableMapOf<String, Transform>()
     private val scriptLogs = ArrayDeque<String>()
+    private val shells = mutableListOf<TankShell>()
+    private val deadEnemies = mutableSetOf<String>()
+    private var tankCooldown = 0f
+    private val enemyFireTimers = mutableMapOf<String, Float>()
+    private var tankFacing = 90f
+    private var tankInvulnerability = 0f
+    var tankLives = 3
+        private set
+    val tankKills get() = deadEnemies.size
+    val tankEnemies get() = objects.count { it.role == Role.HAZARD }
     val luaLog: List<String> get() = scriptLogs.toList()
     private val inactive = mutableSetOf<String>()
     private val walls = mutableListOf<Box>()
@@ -76,6 +86,7 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
         objects = scene.drawOrder().filter { it.visible || it.role.switchable }
         targets = objects.associateBy { it.id }
         scriptTransforms.clear(); scriptLogs.clear(); luaScript = null
+        shells.clear(); deadEnemies.clear(); enemyFireTimers.clear(); tankCooldown = 0f; tankFacing = 90f; tankInvulnerability = 0f; tankLives = 3
         inactive.clear()
         for (obj in objects) if (!obj.visible) inactive += obj.id
         refreshWalls()
@@ -150,11 +161,19 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
         if (status == Status.RUNNING) status = Status.PAUSED
     }
 
+    /** Includes short-lived projectiles in the normal layered render list without mutating the authoring scene. */
+    fun renderObjects(): List<GameObject> {
+        if (!scene.world.tankShooter || shells.isEmpty()) return objects
+        return objects + shells.map { shell -> GameObject("Shell", shell.transform,
+            dev.first2d.engine.sprite.Sprite("tank_shell"), Role.DECOR, Layer.FRONT, id = shell.id) }
+    }
+
     /** Resolve visible runtime components for the renderer without copying the whole scene each frame. */
     fun displayed(obj: GameObject): GameObject? = when {
-        obj.id in collected || obj.id in inactive -> null
-        obj.role == Role.PLAYER -> obj.copy(transform = (body?.transform ?: obj.transform).copy(rotation = obj.pose(seconds).rotation))
+        obj.id in deadEnemies || obj.id in collected || obj.id in inactive -> null
+        obj.role == Role.PLAYER -> obj.copy(transform = (body?.transform ?: obj.transform).copy(rotation = if (scene.world.tankShooter) tankFacing else obj.pose(seconds).rotation))
         obj.id in scriptTransforms -> obj.copy(transform = scriptTransforms.getValue(obj.id), visible = true)
+        scene.world.tankShooter && obj.role == Role.HAZARD -> obj.copy(transform = scriptTransforms[obj.id] ?: obj.transform, visible = true)
         obj.moves || obj.components.spin != 0 || !obj.visible -> obj.copy(transform = obj.pose(seconds), visible = true)
         else -> obj
     }
@@ -186,6 +205,7 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
         val before = player.respawns
         player.step(axis, left == Effect.JUMP || right == Effect.JUMP || press == Effect.JUMP, dt, vertical)
         if (before != player.respawns) { contacts.clear(); message("Respawned") }
+        if (scene.world.tankShooter) tankCombat(dt, player.transform)
         if (player.jumped) audio?.trigger(Cue.JUMP)
         if (!scene.world.topDown && !wasGrounded && player.grounded) {
             val landing = resolve(Trigger.LAND)
@@ -213,6 +233,65 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
         val triggerArea = checkNotNull(hero).sensor(player.transform)
         if (contacts(player, triggerArea)) return
         if (scene.signals.isNotEmpty()) graph.advance(seconds - dt, seconds, triggerArea, player.grounded, score == total, ::fire)
+    }
+
+    private fun tankCombat(dt: Float, player: Transform) {
+        tankCooldown = (tankCooldown - dt).coerceAtLeast(0f)
+        tankInvulnerability = (tankInvulnerability - dt).coerceAtLeast(0f)
+        if (input.axis != 0) tankFacing = if (input.axis > 0) 90f else 270f
+        else if (input.vertical != 0) tankFacing = if (input.vertical > 0) 180f else 0f
+        if (input.held(Button.FIRE) && tankCooldown <= 0f && tankLives > 0) {
+            val direction = tankVelocity(tankFacing, 560f)
+            val startX = player.x + direction.x * .04f
+            val startY = player.y + direction.y * .04f
+            shells += TankShell(startX, startY, direction.x, direction.y, false, "player")
+            tankCooldown = .22f
+        }
+        val playerCenter = Point(player.x, player.y)
+        for (enemy in objects.filter { it.role == Role.HAZARD && it.id !in deadEnemies && it.id !in inactive }) {
+            val at = scriptTransforms[enemy.id] ?: enemy.transform
+            val dx = playerCenter.x - at.x; val dy = playerCenter.y - at.y
+            val distance = kotlin.math.hypot(dx, dy)
+            if (distance > 1f) {
+                val speed = 54f * dt
+                val moveX = dx / distance * speed; val moveY = dy / distance * speed
+                val candidate = at.copy(x = (at.x + moveX).coerceIn(at.width / 2, scene.world.width - at.width / 2),
+                    y = (at.y + moveY).coerceIn(at.height / 2, scene.world.height - at.height / 2))
+                val blocked = objects.any { wall -> wall.role == Role.BLOCK && wall.id !in inactive && candidate.bounds.overlaps(wall.transform.bounds) }
+                if (!blocked) scriptTransforms[enemy.id] = candidate
+                scriptTransforms[enemy.id]?.let { scriptTransforms[enemy.id] = it.copy(rotation = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat() + 90f) }
+            }
+            val remaining = (enemyFireTimers.getOrDefault(enemy.id, .9f) - dt)
+            if (remaining <= 0f && distance > 110f) {
+                val direction = tankVelocity(Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat() + 90f, 330f)
+                val enemyAt = scriptTransforms[enemy.id] ?: enemy.transform
+                shells += TankShell(enemyAt.x + direction.x * .08f, enemyAt.y + direction.y * .08f,
+                    direction.x, direction.y, true, enemy.id)
+                enemyFireTimers[enemy.id] = 2.5f + (enemy.id.hashCode().ushr(1) % 9) * .14f
+            } else enemyFireTimers[enemy.id] = remaining
+        }
+        val moved = shells.map { it.advance(dt) }
+        val world = scene.world.bounds
+        for (shell in moved) {
+            if (shell.age > 1.7f || shell.x !in world.x..world.right || shell.y !in world.y..world.bottom) continue
+            val box = shell.transform.bounds
+            if (objects.any { it.role == Role.BLOCK && it.id !in inactive && it.transform.bounds.overlaps(box) }) continue
+            if (!shell.hostile) {
+                val target = objects.firstOrNull { it.role == Role.HAZARD && it.id !in deadEnemies && it.id !in inactive &&
+                    (scriptTransforms[it.id] ?: it.transform).bounds.overlaps(box) }
+                if (target != null) { deadEnemies += target.id; particles.emit(box, Emission.SPARKS, 18, burst = true); continue }
+            } else if (tankInvulnerability <= 0f && body?.transform?.bounds?.overlaps(box) == true) {
+                tankLives--
+                if (tankLives <= 0) { status = Status.ERROR; error = "Tank destroyed"; input.clear() }
+                else { body?.respawn(); contacts.clear(); tankInvulnerability = 1.2f; message("Tank hit · $tankLives left") }
+                continue
+            }
+        }
+        shells.clear()
+        shells += moved.filter { shell -> shell.age <= 1.7f && shell.x in world.x..world.right && shell.y in world.y..world.bottom &&
+            !objects.any { it.role == Role.BLOCK && it.id !in inactive && it.transform.bounds.overlaps(shell.transform.bounds) } &&
+            !( !shell.hostile && objects.any { it.role == Role.HAZARD && it.id in deadEnemies && (scriptTransforms[it.id] ?: it.transform).bounds.overlaps(shell.transform.bounds) }) }
+        if (tankEnemies > 0 && tankKills >= tankEnemies) message("All hostiles cleared · reach the base", 2.5)
     }
 
     private fun refreshWalls() {
@@ -249,7 +328,7 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
     private fun contacts(player: PlatformBody, bounds: Box): Boolean {
         var exit = false
         for (obj in sensors) {
-            if (obj.id in collected || obj.id in inactive) continue
+            if (obj.id in collected || obj.id in inactive || obj.id in deadEnemies) continue
             if (!bounds.overlaps(obj.sensor(obj.pose(seconds)))) {
                 contacts.remove(obj.id)
                 continue
@@ -257,6 +336,13 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
             // Check goals continuously; a pickup can unlock one while we are still touching it.
             if (obj.role == Role.GOAL) { exit = true; continue }
             if (obj.role != Role.PICKUP && !contacts.add(obj.id)) continue
+            if (scene.world.tankShooter && obj.role == Role.HAZARD) {
+                if (tankInvulnerability > 0f) { contacts.remove(obj.id); continue }
+                tankLives--
+                if (tankLives <= 0) { status = Status.ERROR; error = "Tank destroyed"; input.clear(); return true }
+                player.respawn(); contacts.clear(); tankInvulnerability = 1.2f; message("Tank hit · $tankLives left")
+                return false
+            }
             val trigger = when (obj.role) {
                 Role.PICKUP -> Trigger.PICKUP
                 Role.HAZARD -> Trigger.HAZARD
@@ -286,6 +372,10 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
             }
         }
         needsGems = exit && logic.gatedExit && score < total
+        if (scene.world.tankShooter && exit && tankKills < tankEnemies) {
+            if (notice != "Clear all hostiles first") message("Clear all hostiles first")
+            return false
+        }
         return exit && transition(resolve(Trigger.EXIT))
     }
 

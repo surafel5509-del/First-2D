@@ -75,6 +75,7 @@ internal class CanvasView(context: Context, private val screen: CanvasScreen) : 
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_W -> "up"
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_S -> "down"
             KeyEvent.KEYCODE_SPACE -> "jump"
+            KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT -> "fire"
             KeyEvent.KEYCODE_P -> "pause"
             KeyEvent.KEYCODE_R -> "restart"
             else -> return super.dispatchKeyEvent(event)

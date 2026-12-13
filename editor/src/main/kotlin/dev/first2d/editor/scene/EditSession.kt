@@ -125,6 +125,7 @@ internal class EditSession(initial: Project, private val changed: (Project) -> U
     fun signals(next: List<Signal>) = commit(project.replace(scene.copy(signals = next)))
     fun script(links: List<Link>) = commit(project.replace(scene.copy(script = links)))
     fun luaScript(source: String) = commit(project.replace(scene.copy(luaScript = source)))
+    fun lighting(ambient: Float, lights: List<PointLight>) = commit(project.replace(scene.copy(ambientLight = ambient, lights = lights)))
     fun reuseScript() = commit(project.copy(scenes = project.scenes.map { it.copy(script = scene.script) }))
     fun configure(config: GameConfig) = commit(project.copy(config = config))
     fun addSound(sound: SoundAsset) = commit(project.copy(sounds = project.sounds + sound))

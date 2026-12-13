@@ -27,7 +27,7 @@ class ProjectStore(private val directory: File) {
         ensureFolder(directory)
         if (newInstall) {
             val now = System.currentTimeMillis()
-            Template.entries.filter { it != Template.BLANK }.forEachIndexed { index, template ->
+            Template.entries.filter { it != Template.BLANK && it != Template.TANK }.forEachIndexed { index, template ->
                 save(template.create(template.title).copy(modified = now - index))
             }
         }

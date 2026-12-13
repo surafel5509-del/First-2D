@@ -149,6 +149,7 @@ class GameBuilder(private val open: (String) -> InputStream) {
             scene.backdrop.image?.let { add(it) }
             scene.tiles.keys.forEach { add(checkNotNull(project.spritePath(it))) }
             scene.objects.forEach { add(checkNotNull(project.spritePath(it.sprite.key))) }
+            if (scene.world.tankShooter) add(checkNotNull(project.spritePath("tank_shell")))
         }
     }
 }

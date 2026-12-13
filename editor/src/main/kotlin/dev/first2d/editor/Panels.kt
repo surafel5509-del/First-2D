@@ -16,6 +16,7 @@ internal fun Workspace.hierarchyPanel(ui: Ui, area: Box) = with(ui) {
     val heading = area.y + 24f
     s.text("Hierarchy", area.x + 16f, heading, 17f, Theme.text, Weight.MEDIUM)
     val scriptTool = Box(area.right - 86f, area.y + 4f, 38f, 38f)
+    val lightTool = Box(area.right - 128f, area.y + 4f, 38f, 38f)
     val searchTool = Box(area.right - 44f, area.y + 4f, 38f, 38f)
     tool(scriptTool, "workflow", "Lua script", selected = session.scene.luaScript.isNotEmpty(),
         color = if (session.scene.luaScript.isEmpty()) Theme.muted else Theme.accent, size = 18f) {
@@ -38,6 +39,8 @@ internal fun Workspace.hierarchyPanel(ui: Ui, area: Box) = with(ui) {
             }
         }
     }
+    tool(lightTool, "sparkles", "Scene lighting", selected = session.scene.lights.isNotEmpty(),
+        color = if (session.scene.lights.isEmpty()) Theme.muted else Theme.accent, size = 17f) { sheet = Sheet.LIGHTING }
     tool(searchTool, "search", "Filter hierarchy", selected = hierarchyFilter.isNotEmpty(), size = 17f) {
         studio.host.input("Filter objects", hierarchyFilter) { hierarchyFilter = it.trim() }
     }

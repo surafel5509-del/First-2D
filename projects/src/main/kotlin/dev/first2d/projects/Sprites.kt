@@ -34,6 +34,7 @@ val pilot = Sprite("pilot_frames", animation = SpriteAnimation(4, 2, listOf(
 
 fun Project.spritePath(key: String): String? = when {
     key in terrainSprites -> "sprites/$key.png"
+    key in setOf("tank_blue", "tank_red", "tank_shell", "tank_base") -> "sprites/$key.png"
     key == pilot.key -> "sprites/pilot_frames.png"
     includedSprites.any { it.key == key } -> "sprites/$key.png"
     images.any { it.id == key } -> "projects/$id/images/$key.png"

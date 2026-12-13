@@ -52,6 +52,7 @@ object ProjectJson {
             put("world", JSONObject().apply {
                 put("width", world.width); put("height", world.height); put("follow", world.follow)
                 put("speed", world.speed); put("jump", world.jump); put("gravity", world.gravity); put("topDown", world.topDown)
+                if (world.tankShooter) put("tankShooter", true)
             })
             if (scene.luaScript.isNotEmpty()) put("lua", scene.luaScript)
             if (scene.tiles.count > 0) put("terrain", TerrainJson.encode(scene.tiles))
@@ -96,7 +97,8 @@ object ProjectJson {
                     tiles = optJSONArray("terrain")?.let(TerrainJson::decode) ?: dev.first2d.engine.tile.TileMap(),
                     world = optJSONObject("world")?.let {
                         World(it.getInt("width"), it.getInt("height"), it.getBoolean("follow"),
-                            it.getInt("speed"), it.getInt("jump"), it.getInt("gravity"), it.optBoolean("topDown", false))
+                            it.getInt("speed"), it.getInt("jump"), it.getInt("gravity"), it.optBoolean("topDown", false),
+                            it.optBoolean("tankShooter", false))
                     } ?: World(),
                     signals = if (!has("signals")) emptyList() else objects("signals") {
                         Signal(Event.valueOf(getString("event")), Condition.valueOf(getString("condition")),
