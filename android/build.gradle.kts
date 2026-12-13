@@ -61,6 +61,12 @@ android {
             // Launcher icons and the themes both manifests name live here, so no flavor repeats
             // them. app_name deliberately does not: each flavor supplies exactly one.
             res.srcDir("src/main/res")
+            // The engine's built-in fonts, textures and icons are classpath resources on the JVM.
+            // An APK has no classpath, so they must also exist as assets or every first-frame
+            // lookup throws. Mounting the resource trees is what makes that true, for both
+            // flavors, without copying the files into the repository a second time.
+            assets.srcDir(rootProject.file("runtime/src/main/resources"))
+            assets.srcDir(rootProject.file("editor/src/main/resources"))
         }
         getByName("editor") {
             assets.srcDir(starter)

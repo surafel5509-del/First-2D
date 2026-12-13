@@ -9,6 +9,7 @@ import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.utils.Align
 import com.badlogic.gdx.utils.Disposable
 import io.first2d.engine.*
+import io.first2d.runtime.graphics.Builtin
 import io.first2d.runtime.graphics.Resources
 import io.first2d.runtime.graphics.View
 
@@ -31,7 +32,13 @@ class Hud(private val resources: Resources) : Disposable {
 
     private fun font(widget: Widget): BitmapFont {
         widget.font.takeIf { it.isNotEmpty() }?.let { resources.font(it) }?.let { return it }
-        return defaultFont ?: BitmapFont(Gdx.files.classpath("first2d/ui.fnt")).also { defaultFont = it }
+        defaultFont?.let { return it }
+        // The built-in font lives inside the APK's assets on Android; a classpath handle cannot
+        // read it there. A device with no readable font still gets text, just not the designer one.
+        val built = Builtin.handle("ui.fnt")?.let { file ->
+            runCatching { BitmapFont(file) }.getOrNull()
+        } ?: runCatching { BitmapFont() }.getOrNull()
+        return (built ?: error("No font available")).also { defaultFont = it }
     }
 
     private var last = ""

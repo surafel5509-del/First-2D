@@ -214,6 +214,16 @@ jobs:
           echo "--- project entries in the APK"
           unzip -l "$apk" | grep -E "assets/(project\.json|Scripts/)" || {
             echo "::error::The APK does not contain the staged project"; exit 1; }
+          # The engine's built-in fonts and textures are classpath resources on a desktop JVM and
+          # assets inside an APK. A classpath lookup cannot read an APK, so a build that omits them
+          # installs and then closes on the first font. They are checked here, before upload.
+          echo "--- engine resources in the APK"
+          unzip -l "$apk" | grep -E "assets/(first2d|studio)/" | head -20
+          for asset in first2d/ui.fnt first2d/ui.png first2d/bold.fnt first2d/pixel.png \
+                       first2d/missing.png; do
+            unzip -l "$apk" | grep -q "assets/$asset$" || {
+              echo "::error::The APK is missing assets/$asset; the app would crash on launch"; exit 1; }
+          done
           echo "--- native libraries"
           unzip -l "$apk" | grep -c "\.so$" | xargs -I{} echo "{} shared objects"
           # Signature is only meaningful when signing material was supplied.

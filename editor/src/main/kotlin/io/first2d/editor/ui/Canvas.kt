@@ -2,28 +2,67 @@ package io.first2d.editor.ui
 
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.GL20
+import com.badlogic.gdx.graphics.Pixmap
 import com.badlogic.gdx.graphics.Texture
+import com.badlogic.gdx.graphics.TextureData
 import com.badlogic.gdx.graphics.g2d.*
 import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.utils.Align
 import com.badlogic.gdx.utils.Disposable
+import io.first2d.runtime.graphics.Builtin
+import java.nio.ByteBuffer
 import kotlin.math.*
 
 /** Small top-left, logical-pixel drawing API. All icons share one atlas. */
 open class Canvas : Disposable {
     protected val batch = SpriteBatch(1024)
     private val projection = Matrix4()
-    private fun texture(path: String) = Texture(Gdx.files.classpath(path)).apply {
-        setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+    /**
+     * Studio chrome is compiled into the jar and, on a device, mounted as APK assets as well.
+     * [Builtin] asks the asset manager first because a classpath handle cannot open a file inside
+     * an APK. A resource that is missing in every location degrades to a plain texture: the dock
+     * looks bare, but the editor still opens.
+     */
+    private fun texture(path: String): Texture {
+        val file = Builtin.handle(path)
+        val texture = file?.let { runCatching { Texture(it) }.getOrNull() } ?: plain()
+        return texture.apply { setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear) }
     }
+
+    /** 1x1 white stand-in, built from data so it works on any backend. */
+    private fun plain(): Texture {
+        val data = object : TextureData {
+            override fun getType() = TextureData.TextureDataType.Custom
+            override fun isManaged() = true
+            override fun load() = Unit
+            override fun prepare() = Unit
+            override fun consumeCustomData(target: Int) {
+                val pixel = ByteBuffer.allocateDirect(4).apply {
+                    put(255.toByte()); put(255.toByte()); put(255.toByte()); put(255.toByte()); position(0)
+                }
+                Gdx.gl.glTexImage2D(target, 0, GL20.GL_RGBA, 1, 1, 0, GL20.GL_RGBA,
+                    GL20.GL_UNSIGNED_BYTE, pixel)
+            }
+            override fun getWidth() = 1
+            override fun getHeight() = 1
+            override fun getFormat() = Pixmap.Format.RGBA8888
+            override fun useMipMaps() = false
+        }
+        return Texture(data)
+    }
+
     private val pixel = texture("first2d/pixel.png")
     private val round = texture("studio/round.png")
     private val box = NinePatch(round, 15, 15, 15, 15).apply { scale(.34f, .34f) }
     private val atlas = texture("studio/icons.png")
     private val brand = texture("studio/brand.png")
     private val icons = HashMap<String, TextureRegion>()
-    private val fonts = listOf("ui", "bold").map {
-        BitmapFont(Gdx.files.classpath("first2d/$it.fnt"), false).apply {
+    private val fonts = listOf("ui", "bold").map { name ->
+        val file = Builtin.handle("first2d/$name.fnt")
+        val font = file?.let { runCatching { BitmapFont(it, false) }.getOrNull() }
+            ?: runCatching { BitmapFont() }.getOrNull()
+            ?: error("No font available for the Studio")
+        font.apply {
             setUseIntegerPositions(false)
             region.texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
         }
@@ -35,8 +74,9 @@ open class Canvas : Disposable {
         private set
 
     init {
-        Gdx.files.classpath("studio/icons.txt").readString("UTF-8").lines().forEachIndexed { i, key ->
-            icons[key] = TextureRegion(atlas, i % 16 * 44 + 2, i / 16 * 44 + 2, 40, 40)
+        // Without the manifest the atlas still draws, it is just addressed by index only.
+        Builtin.read("studio/icons.txt")?.lines()?.forEachIndexed { i, key ->
+            if (key.isNotBlank()) icons[key] = TextureRegion(atlas, i % 16 * 44 + 2, i / 16 * 44 + 2, 40, 40)
         }
         icons["brand"] = TextureRegion(brand)
     }

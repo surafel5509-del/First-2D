@@ -1,0 +1,53 @@
+package io.first2d.runtime.graphics
+
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.files.FileHandle
+import com.badlogic.gdx.utils.GdxRuntimeException
+
+/**
+ * First2D's own UI resources: the built-in fonts, the white pixel and the missing-texture marker.
+ *
+ * They are compiled into the engine jar, so the natural handle would be [com.badlogic.gdx.Files
+ * .classpath]. That works on the desktop and fails on every Android device: the Android backend
+ * resolves classpath files through the platform class loader, which cannot see entries inside an
+ * APK. The first font or texture lookup therefore threw [GdxRuntimeException] inside `create()`
+ * and the app closed before it drew a single frame.
+ *
+ * Android does expose assets, through `internal`. Each lookup asks for the internal copy first and
+ * falls back to the classpath only for desktop runs that have no assets tree. Missing resources are
+ * reported instead of thrown, so a lookup that cannot be satisfied degrades to a blank glyph or a
+ * solid pixel rather than taking the whole app down.
+ */
+object Builtin {
+    /** Where `runtime/src/main/resources` is mounted inside the APK. */
+    const val ROOT = "first2d/"
+
+    /** Distinguishes "not resolved yet" from "asked and failed". */
+    private val cache = HashMap<String, FileHandle?>()
+
+    /** The handle backing [path] (relative to [ROOT]), or null when no location provides it. */
+    fun handle(path: String): FileHandle? = cache.getOrPut(path) { resolve(path) }
+
+    private fun resolve(path: String): FileHandle? {
+        val name = ROOT + path
+        // On Android the asset manager is the only reader that can open files inside the APK.
+        val internal = runCatching { Gdx.files?.internal(name) }.getOrNull()
+        if (internal != null && exists(internal)) return internal
+        val classpath = runCatching { Gdx.files?.classpath(name) }.getOrNull()
+        if (classpath != null && exists(classpath)) return classpath
+        return null
+    }
+
+    /** `exists()` is cheap for assets and a JVM resource probe for classpath files. */
+    private fun exists(file: FileHandle): Boolean = runCatching { file.exists() }.getOrDefault(false)
+
+    /**
+     * A reader for [path], or null when the resource is genuinely absent. Callers render a fallback
+     * instead of propagating the failure, because a missing decoration must not end the process.
+     */
+    fun read(path: String): String? =
+        handle(path)?.let { file -> runCatching { file.readString("UTF-8") }.getOrNull() }
+
+    /** Forgets the answers; used by suites that point the engine at a different resource tree. */
+    fun reset() = cache.clear()
+}

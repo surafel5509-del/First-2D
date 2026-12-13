@@ -15,6 +15,7 @@ fun main(args: Array<String>) {
     stagingContractChecks(sampleRoot())
     ciStageChecks(sampleRoot())
     androidResourceChecks(sampleRoot().parentFile.parentFile)
+    androidStartupChecks(sampleRoot().parentFile.parentFile)
     undoBudgetChecks()
     particlePreviewChecks()
     mixerChecks()
