@@ -5,6 +5,12 @@ plugins {
     kotlin("android")
 }
 
+// The engine modules are Kotlin 2.3 JVM targets; the Android module must compile at the same
+// target or it refuses their newer metadata. Kotlin 2.3 removed the old kotlinOptions DSL.
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+}
+
 // The export companion writes only validated data and resources into this directory.
 val stage = providers.gradleProperty("first2dStage").map { file(it) }.orNull
 // The game flavor must never fall back to the starter sample: a build that silently shipped the
@@ -31,9 +37,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    // The engine modules are Kotlin 2.3 JVM targets; without this the Kotlin compiler in the
-    // Android module defaults to an older API level and refuses the newer metadata.
-    kotlinOptions { jvmTarget = "17" }
+
     flavorDimensions += "application"
     productFlavors {
         create("editor") {
