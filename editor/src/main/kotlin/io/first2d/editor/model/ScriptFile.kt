@@ -60,6 +60,20 @@ class ScriptFile(val path: String, original: String) {
         column += plain.length
     }
 
+    /**
+     * Replaces [start, end) on the current line with [value] and leaves the caret after it, as one
+     * undo step. Completion and any future refactor uses this rather than replaying keypresses.
+     */
+    fun replaceRange(start: Int, end: Int, value: String) {
+        val current = lines[row]
+        val from = start.coerceIn(0, current.length)
+        val to = end.coerceIn(from, current.length)
+        if (from == to && value.isEmpty()) return
+        snapshot()
+        lines[row] = current.substring(0, from) + value + current.substring(to)
+        column = from + value.length
+    }
+
     /** Enter: splits the line at the caret. Indentation is not guessed; that belongs to a formatter. */
     fun newline() {
         snapshot()

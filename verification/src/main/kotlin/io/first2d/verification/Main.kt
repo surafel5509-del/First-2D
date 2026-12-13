@@ -18,6 +18,7 @@ fun main(args: Array<String>) {
     androidStartupChecks(sampleRoot().parentFile.parentFile)
     particleProChecks()
     commandPaletteChecks()
+    scriptIntelligenceChecks()
     undoBudgetChecks()
     particlePreviewChecks()
     mixerChecks()

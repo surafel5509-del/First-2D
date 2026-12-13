@@ -30,6 +30,14 @@ class ScriptEditor(val app: Studio) {
         private set
     private var caretBlink = 0f
     private var message = ""
+    /** The completion list as it was last drawn, so a click can pick from it. */
+    var completions: List<io.first2d.editor.model.Hint> = emptyList()
+        private set
+    private var chosen = 0
+    /** Diagnostics for the current buffer, recomputed only when the text changes. */
+    var diagnostics: List<io.first2d.editor.model.Diagnostic> = emptyList()
+        private set
+    private var analysed = ""
 
     val isOpen get() = file != null
     val path get() = file?.path ?: ""
@@ -91,7 +99,7 @@ class ScriptEditor(val app: Studio) {
             Keys.END -> current.end()
             Keys.PAGE_UP -> current.moveRow(-VISIBLE_LINES)
             Keys.PAGE_DOWN -> current.moveRow(VISIBLE_LINES)
-            Keys.TAB -> current.insert("    ")
+            Keys.TAB -> if (!complete(current)) current.insert("    ")
             Keys.ENTER, Keys.NUMPAD_ENTER -> current.newline()
             Keys.BACKSPACE, Keys.DEL -> current.backspace()
             Keys.FORWARD_DEL -> current.delete()
@@ -99,6 +107,7 @@ class ScriptEditor(val app: Studio) {
         }
         caretBlink = 0f
         revealCaret()
+        refreshCompletions()
         return true
     }
 
@@ -113,6 +122,45 @@ class ScriptEditor(val app: Studio) {
         }
         revealCaret()
         return true
+    }
+
+    /**
+     * Replaces the identifier under the caret with the best completion. Returns false when there is
+     * nothing to complete, so TAB still indents in the common case.
+     */
+    private fun complete(current: io.first2d.editor.model.ScriptFile): Boolean {
+        val line = current.line(current.row)
+        val token = io.first2d.editor.model.ScriptHints.tokenAt(line, current.column)
+        if (token.isEmpty()) return false
+        val options = io.first2d.editor.model.ScriptHints.completions(token)
+        if (options.isEmpty()) return false
+        val pick = options.getOrNull(chosen) ?: options.first()
+        val start = current.column - token.length
+        // Insert the argument list only when the caret is not already inside one.
+        val insert = if (io.first2d.editor.model.ScriptHints.closedAt(line, current.column)) pick.name
+        else pick.name + pick.signature.substringAfter('(')
+        current.replaceRange(start, current.column, insert)
+        chosen = 0
+        message = pick.summary
+        refreshCompletions()
+        return true
+    }
+
+    /** Diagnostics for the open buffer, recomputed only when its text actually changed. */
+    fun analyse(): List<io.first2d.editor.model.Diagnostic> {
+        val text = file?.text ?: return emptyList()
+        if (text != analysed) {
+            analysed = text
+            diagnostics = io.first2d.editor.model.ScriptHints.diagnose(text)
+        }
+        return diagnostics
+    }
+
+    private fun refreshCompletions() {
+        val current = file ?: run { completions = emptyList(); return }
+        val token = io.first2d.editor.model.ScriptHints.tokenAt(current.line(current.row), current.column)
+        completions = if (token.isEmpty()) emptyList() else io.first2d.editor.model.ScriptHints.completions(token)
+        if (completions.isEmpty()) chosen = 0
     }
 
     private fun revealCaret() {
@@ -130,6 +178,7 @@ class ScriptEditor(val app: Studio) {
 
     fun draw(a: Area) = with(ui) {
         val current = file ?: return@with
+        val problems = analyse()
         caretBlink += Gdx.graphics.deltaTime
         fill(0, 0, w, h, 0x0a0c11, .92f)
         val pad = if (w < 700) 10 else 22
@@ -154,7 +203,8 @@ class ScriptEditor(val app: Studio) {
         val status = when {
             message.isNotEmpty() -> message
             current.dirty -> "Unsaved changes"
-            else -> "${current.lineCount} lines · Ctrl+Z undo · Tab indents"
+            problems.isNotEmpty() -> "${problems.size} problem${if (problems.size == 1) "" else "s"} · Tab completes"
+            else -> "${current.lineCount} lines · Ctrl+Z undo · Tab completes"
         }
         text(status, area.x + 16, area.bottom - 14, area.w - 200, if (message.isEmpty()) Ink.MUTED else Ink.BLUE, 12)
         text("Ln ${current.row + 1}, Col ${current.column + 1}", area.end - 150, area.bottom - 14, 134,
@@ -171,8 +221,16 @@ class ScriptEditor(val app: Studio) {
             val y = body.y + 8 + i * lineHeight
             val active = index == current.row
             if (active) fill(body.x, y - 2, body.w, lineHeight, Ink.CARD, .8f)
+            // A line with a problem is marked in the gutter, so an error is visible without
+            // opening the console or scrolling to a message.
+            val flag = problems.firstOrNull { it.row == index }
             text("${index + 1}", body.x + 6, y + lineHeight / 2 - 4, gutter - 12,
-                if (active) Ink.BLUE else Ink.MUTED, 12)
+                when {
+                    flag?.fatal == true -> 0xff6b6b
+                    flag != null -> Ink.GOLD
+                    active -> Ink.BLUE
+                    else -> Ink.MUTED
+                }, 12)
             val line = current.line(index)
             val shown = if (line.length > scrollColumn) line.substring(scrollColumn) else ""
             val color = if (current.isComment(index)) Ink.MUTED else Ink.TEXT
@@ -184,8 +242,34 @@ class ScriptEditor(val app: Studio) {
             }
         }
         clip(null)
-        text("Tap a line to place the caret · Esc closes", body.x + 12, area.bottom - 14, body.w - 24,
-            Ink.MUTED, 11)
+        // The first problem spelled out, because a coloured line number alone is a puzzle.
+        if (problems.isNotEmpty()) {
+            val first = problems.first()
+            text("Ln ${first.row + 1}: ${first.message}", area.x + 16, area.bottom - 14, area.w - 220,
+                if (first.fatal) 0xff6b6b else Ink.GOLD, 12)
+        } else {
+            text("Tap a line to place the caret · Tab completes · Esc closes",
+                body.x + 12, area.bottom - 14, body.w - 24, Ink.MUTED, 11)
+        }
+        // Completion popup, anchored under the caret's line and never off the right edge.
+        val options = completions.take(6)
+        if (options.isNotEmpty() && current.line(current.row).isNotEmpty()) {
+            val rowOnScreen = current.row - scrollRow
+            val popY = (body.y + 8 + rowOnScreen * lineHeight - options.size * 22 - 6)
+                .coerceAtLeast(body.y + 4)
+            val popW = 300
+            val popX = (body.x + gutter + 20).coerceAtMost((area.end - popW - 8).coerceAtLeast(body.x))
+            val popH = options.size * 22 + 8
+            clip(null)
+            card(popX, popY, popW, popH, 0x141922ff)
+            border(popX, popY, popW, popH, Ink.EDGE)
+            for ((i, hint) in options.withIndex()) {
+                val oy = popY + popH - 8 - (i + 1) * 22
+                if (i == chosen) fill(popX + 4, oy, popW - 8, 20, Ink.SELECT)
+                text(hint.name, popX + 12, oy + 10, 110, if (i == chosen) Ink.WHITE else Ink.TEXT, 12, true)
+                text(hint.signature, popX + 118, oy + 10, popW - 130, Ink.MUTED, 11)
+            }
+        }
     }
 
     /**

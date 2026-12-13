@@ -233,3 +233,70 @@ fun commandPaletteChecks() = suite("command palette") {
     palette.type('p')
     check(!palette.open && palette.query.isEmpty())
 }
+
+fun scriptIntelligenceChecks() = suite("script intelligence") {
+    val hints = io.first2d.editor.model.ScriptHints
+
+    // Every binding in Scripts.install must be described, or autocomplete quietly misses it.
+    val source = java.io.File("editor/src/main/kotlin/io/first2d/editor/model/ScriptHints.kt")
+    val scripts = generateSequence(java.io.File("").absoluteFile) { it.parentFile }
+        .map { it.resolve("scripting/src/main/kotlin/io/first2d/scripting/Scripts.kt") }
+        .firstOrNull { it.isFile } ?: error("Scripts.kt not found")
+    val bound = Regex("""g\.set\("([A-Za-z_][A-Za-z0-9_]*)"""")
+        .findAll(scripts.readText()).map { it.groupValues[1] }.toSet()
+    check(bound.size > 30) { "Only ${bound.size} bindings found; the pattern is wrong" }
+    val described = hints.all.map { it.name }.toSet()
+    val missing = bound - described
+    check(missing.isEmpty()) { "Bindings missing from autocomplete: $missing" }
+    check(source.isFile)
+
+    // Completions filter by prefix, and the token under the caret is exactly the identifier.
+    check(hints.completions("vel").map { it.name }.toSet() == setOf("velocity", "velocityX", "velocityY"))
+    check(hints.completions("").size == hints.all.size)
+    check(hints.completions("zzz").isEmpty())
+    check(hints.tokenAt("    velocity(x, y)", 12) == "velocity")
+    check(hints.tokenAt("", 0) == "")
+    // A dot starts a new token, so a method call completes only its own name.
+    check(hints.tokenAt("math.random", 11) == "random")
+    // A number is not an identifier.
+    check(hints.tokenAt("x = 12", 6) == "")
+
+    // closedAt knows when the caret already sits inside an argument list.
+    check(hints.closedAt("move(", 5))
+    check(!hints.closedAt("move", 4))
+
+    // A balanced script is clean, and unbalanced blocks are reported at the opening line.
+    val good = """
+        local speed = 2
+        local up = 0
+        local right = 0
+        local d = 0
+        function update(dt)
+            d = d + dt
+            right = right + speed * dt
+            up = up + speed * dt
+        end
+    """.trimIndent()
+    check(hints.diagnose(good).none { it.fatal }) { "balanced script should have no fatal problem: " + hints.diagnose(good) }
+
+    val missingEnd = "function update(dt)\n    if true then\n        log(\"x\")\n    end\n"
+    val fatal = hints.diagnose(missingEnd).filter { it.fatal }
+    check(fatal.size == 1) { "one unclosed block expected, got $fatal" }
+    check(fatal.first().message.contains("missing 'end'"))
+    check(fatal.first().row == 0) { "the problem should point at the opening line, got ${fatal.first().row}" }
+
+    val extra = hints.diagnose("end\nlog(\"x\")\n").filter { it.fatal }
+    check(extra.size == 1 && extra.first().message.contains("unexpected"))
+
+    // A call that does not exist is a warning, not a fatal error, and names the function.
+    val unknown = hints.diagnose("update(1)\n  teleport(3, 4)\n").filter { it.message.contains("teleport") }
+    check(unknown.size == 1) { "teleport should be reported once, got $unknown" }
+    check(!unknown.first().fatal)
+    // A local function definition and a method call are not unknown globals.
+    val defined = hints.diagnose("local function helper(a)\n  return a\nend\nhelper(1)\n")
+    check(defined.none { it.message.contains("helper") }) { "a defined function is not unknown" }
+    val method = hints.diagnose("update(1)\n  local t = {}\n  t.next()\n")
+    check(method.none { it.message.contains("next") || it.message.contains("t") })
+    // A comment is not code.
+    check(hints.diagnose("-- teleport()\nupdate(1)\n").none { it.message.contains("teleport") })
+}
