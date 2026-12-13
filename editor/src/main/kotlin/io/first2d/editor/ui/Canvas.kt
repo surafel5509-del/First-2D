@@ -20,15 +20,17 @@ open class Canvas : Disposable {
      * an APK. A resource that is missing in every location degrades to a plain texture: the dock
      * looks bare, but the editor still opens.
      */
-    private fun texture(path: String): Texture {
+    private fun texture(path: String, size: Int = 1): Texture {
         val file = Builtin.handle(path)
-        val texture = (file?.let { runCatching { Texture(it) }.getOrNull() } ?: Builtin.solid(Builtin.WHITE))
+        val texture = (file?.let { runCatching { Texture(it) }.getOrNull() } ?: Builtin.solid(Builtin.WHITE, size))
         return texture.apply { setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear) }
     }
 
     // Paths are relative to the resources root; Builtin supplies the "first2d/" prefix itself.
     private val pixel = texture("pixel.png")
-    private val round = texture("round.png")
+    // The NinePatch below slices a 15px border out of every edge, so the stand-in for a missing
+    // rounded frame must be at least 30px across or the slice itself would throw.
+    private val round = texture("round.png", 34)
     private val box = NinePatch(round, 15, 15, 15, 15).apply { scale(.34f, .34f) }
     private val atlas = texture("icons.png")
     private val brand = texture("brand.png")

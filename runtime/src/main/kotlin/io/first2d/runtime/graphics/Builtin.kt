@@ -72,15 +72,16 @@ object Builtin {
     const val MAGENTA = 0xff00ffff.toInt()
 
     /**
-     * A 1x1 texture of one colour, built from bytes rather than a decoded image.
+     * A square texture of one colour, built from bytes rather than a decoded image.
      *
      * This is the last resort when a built-in cannot be found: it still draws, so the frame is
-     * merely plain, and it needs no decoder or file that a device might be missing.
+     * merely plain, and it needs no decoder or file that a device might be missing. Callers that
+     * slice the texture into a NinePatch need a [size] large enough for their border widths.
      */
-    fun solid(rgba: Int): Texture = Texture(SolidData(rgba))
+    fun solid(rgba: Int, size: Int = 1): Texture = Texture(SolidData(rgba, size))
 
     /** [TextureData] for a single colour: the upload path, without a Pixmap or a decoder. */
-    private class SolidData(private val rgba: Int) : TextureData {
+    private class SolidData(private val rgba: Int, private val size: Int) : TextureData {
         private var prepared = false
 
         override fun getType() = TextureData.TextureDataType.Custom
@@ -89,18 +90,20 @@ object Builtin {
         override fun consumePixmap(): Pixmap = throw GdxRuntimeException("Custom data has no pixmap")
         override fun disposePixmap() = false
         override fun consumeCustomData(target: Int) {
-            val pixel = ByteBuffer.allocateDirect(4).apply {
-                put((rgba shr 16 and 0xff).toByte())
-                put((rgba shr 8 and 0xff).toByte())
-                put((rgba and 0xff).toByte())
-                put((rgba ushr 24 and 0xff).toByte())
+            val pixel = ByteBuffer.allocateDirect(size * size * 4).apply {
+                repeat(size * size) {
+                    put((rgba shr 16 and 0xff).toByte())
+                    put((rgba shr 8 and 0xff).toByte())
+                    put((rgba and 0xff).toByte())
+                    put((rgba ushr 24 and 0xff).toByte())
+                }
                 position(0)
             }
-            Gdx.gl.glTexImage2D(target, 0, GL20.GL_RGBA, 1, 1, 0,
+            Gdx.gl.glTexImage2D(target, 0, GL20.GL_RGBA, size, size, 0,
                 GL20.GL_RGBA, GL20.GL_UNSIGNED_BYTE, pixel)
         }
-        override fun getWidth() = 1
-        override fun getHeight() = 1
+        override fun getWidth() = size
+        override fun getHeight() = size
         override fun getFormat() = Pixmap.Format.RGBA8888
         override fun useMipMaps() = false
         override fun isManaged() = true
