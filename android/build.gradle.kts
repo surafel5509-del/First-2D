@@ -31,6 +31,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // The engine modules are Kotlin 2.3 JVM targets; without this the Kotlin compiler in the
+    // Android module defaults to an older API level and refuses the newer metadata.
+    kotlinOptions { jvmTarget = "17" }
     flavorDimensions += "application"
     productFlavors {
         create("editor") {
@@ -85,6 +88,8 @@ for (abi in listOf("armeabi-v7a", "arm64-v8a", "x86_64")) {
         dependencies.add(jars.name, "com.badlogicgames.gdx:$module:${libs.versions.gdx.get()}:natives-$abi")
     }
     copyNatives.configure {
+        // Every packaged .so goes into the ABI directory AGP expects; a flat jniLibs root would
+        // ship native libraries that never load.
         from({ jars.files.map { zipTree(it) } }) {
             include("*.so")
             into(abi)

@@ -1,6 +1,8 @@
 plugins {
     base
     alias(libs.plugins.kotlin) apply false
+    // Declared here so the version is resolved once and applied by :android.
+    alias(libs.plugins.android) apply false
 }
 
 subprojects {

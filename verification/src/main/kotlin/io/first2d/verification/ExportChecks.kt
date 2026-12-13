@@ -132,3 +132,49 @@ fun stagingContractChecks(sample: File) = suite("staging contract") {
         check(!File(work, "data/assets/stray.lua").exists()) { "Re-staging left a stale asset behind" }
     } finally { work.deleteRecursively() }
 }
+
+/**
+ * The workflow stages whatever a developer committed. Both a `.f2d` archive and a project
+ * directory must produce the identical layout, because either can be the build input.
+ */
+fun ciStageChecks(sample: File) = suite("ci staging") {
+    val work = java.nio.file.Files.createTempDirectory("first2d-ci").toFile()
+    try {
+        // A project directory stages directly.
+        val fromDir = work.resolve("from-dir")
+        fromDir.mkdirs()
+        val data = io.first2d.project.CiStage.stage(sample, fromDir)
+        check(data.resolve("project.json").isFile) { "Directory staging produced no project.json" }
+        check(fromDir.resolve("game.properties").isFile) { "Directory staging produced no game.properties" }
+        val original = Codec.decode(sample.resolve("project.json").readText())
+        val staged = Codec.decode(data.resolve("project.json").readText())
+        check(staged.title == original.title && staged.scenes.size == original.scenes.size)
+        val dirAssets = data.resolve("assets").walkTopDown().filter { it.isFile }.count()
+        check(dirAssets > 0)
+
+        // The same project as an archive produces the same content.
+        val archive = work.resolve("CloudHop.f2d")
+        Archive.pack(ProjectStore(sample), archive.outputStream())
+        val fromArchive = work.resolve("from-archive")
+        fromArchive.mkdirs()
+        val unpacked = io.first2d.project.CiStage.stage(archive, fromArchive)
+        check(unpacked.resolve("project.json").isFile) { "Archive staging produced no project.json" }
+        check(Codec.decode(unpacked.resolve("project.json").readText()).title == original.title)
+        check(unpacked.resolve("assets").walkTopDown().filter { it.isFile }.count() == dirAssets) {
+            "Archive and directory staging differ in asset count"
+        }
+        // Nothing may escape the stage, and no build input may be missing.
+        for (required in listOf("project.json", "assets", "Scripts/Player.lua")) {
+            check(unpacked.resolve(required).exists()) { "Archive stage is missing $required" }
+        }
+
+        // The command line reports failure rather than exiting zero on bad input.
+        for (args in listOf(
+            emptyArray<String>(),
+            arrayOf("stage"),
+            arrayOf("stage", work.resolve("missing.f2d").path, work.resolve("x").path),
+            arrayOf("stage", sample.path)
+        )) check(io.first2d.project.Ci.run(args) != 0) { "CI accepted ${args.toList()}" }
+        check(io.first2d.project.Ci.run(arrayOf("stage", sample.path, work.resolve("cli").path)) == 0)
+    } finally { work.deleteRecursively() }
+}

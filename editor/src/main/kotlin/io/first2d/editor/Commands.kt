@@ -26,6 +26,9 @@ internal fun Studio.shortcut(key: Int): Boolean {
         }
         return true
     }
+    // Ctrl+Shift+P stages the archive the Android workflow consumes. It must be tested before the
+    // plain Ctrl+P check, which would otherwise swallow it and start Play instead.
+    if (ctrl && key == Keys.P && Gdx.input.isKeyPressed(Keys.SHIFT_LEFT)) { attempt { ciArchive() }; return true }
     if (key == Keys.F5 || ctrl && key == Keys.P) { attempt { play() }; return true }
     if (player != null || doc.editing) return false
     attempt {
@@ -150,8 +153,23 @@ fun Studio.projectMenu() {
         })
         add(Option("Export project", "upload", ::archive))
         add(Option("Stage Android export", "package") { host.stage { path -> attempt { stageBuild(path) } } })
+        add(Option("Stage for CI (.f2d)", "git-branch") { attempt { ciArchive() } })
     }, 12, 48)
 }
+/**
+ * Writes the project as a `.f2d` archive and hands it to the platform share sheet. The CI workflow
+ * reads the same format with the same unpacker, so what is shared here is exactly what a build
+ * consumes — there is no second staging path to keep in sync.
+ */
+fun Studio.ciArchive() {
+    save()
+    val path = store.root.resolve("ci.f2d")
+    Archive.pack(store, path.outputStream())
+    val name = doc.project.title.replace(Regex("[^a-zA-Z0-9_-]"), "_") + ".f2d"
+    host.share(path, name)
+    report("Staged $name for CI: commit it as projects/$name and run the Build APK workflow")
+}
+
 fun Studio.archive() {
     save()
     val path = store.root.resolve("publish.f2d")

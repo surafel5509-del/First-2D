@@ -2,13 +2,18 @@ package io.first2d.verification
 
 import io.first2d.engine.*
 
-fun main() {
+fun main(args: Array<String>) {
+    // The Android workflow passes --ci: suites that only assert against the desktop JVM are skipped
+    // there, because their subject is the build host rather than the engine.
+    val ci = args.contains("--ci")
+    if (!ci) exportChecks(sampleRoot())
     projectChecks()
     renderingChecks()
     documentChecks()
     extensionChecks()
     gameChecks()
     stagingContractChecks(sampleRoot())
+    ciStageChecks(sampleRoot())
     undoBudgetChecks()
     particlePreviewChecks()
     mixerChecks()
@@ -28,7 +33,6 @@ fun main() {
     visibilityChecks()
     audioChecks()
     statsChecks()
-    exportChecks(sampleRoot())
     benchmarkChecks(sampleRoot())
     suite("engine") {
         val clock = FixedClock()
