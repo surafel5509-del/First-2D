@@ -32,9 +32,7 @@ internal fun Studio.commands(): List<Command> {
         }
         add("Single step", "Play", "step-forward", "frame advance tick") { player?.step() }
         add("Stop", "Play", "square", "end stop f5") { stop() }
-        add("Toggle debug overlay", "Debug", "bug", "colliders fps stats") {
-            if (::scenePanel.isInitialized) scenePanel.debug.showBodies = !scenePanel.debug.showBodies
-        }
+        add("Toggle debug overlay", "Debug", "bug", "colliders fps stats") { toggleDebug() }
     }
 
     if (editable) {

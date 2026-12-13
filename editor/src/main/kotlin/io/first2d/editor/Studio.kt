@@ -176,6 +176,15 @@ class Studio(val host: Host) : KtxApplicationAdapter {
         pointer.reset()
         updateInput(); report("Playing ${doc.scene.name}" + if (fullscreen) " (fullscreen)" else "")
     }
+    /**
+     * Flips the world-space debug overlay. It lives here rather than in the palette because a
+     * `lateinit` panel's backing field cannot be read through `::` from another file.
+     */
+    fun toggleDebug() {
+        if (!::scenePanel.isInitialized) return
+        scenePanel.debug.showBodies = !scenePanel.debug.showBodies
+    }
+
     fun stop() {
         player?.dispose(); player = null
         layout.game = false

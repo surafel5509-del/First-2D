@@ -82,7 +82,9 @@ internal fun Inspector.components(e: Entity) {
             // A preset is a starting point, never a lock: it writes the fields and the designer
             // keeps every control below.
             action("Preset  ·  ${ParticlePresets.nameFor(em)}", "wand-2") {
-                ui.menu(ParticlePresets.all.map { Option(it.name, "sparkles") { doc.edit { it.apply(em) } } })
+                ui.menu(ParticlePresets.all.map { preset ->
+                    Option(preset.name, "sparkles") { doc.edit { preset.apply(em) } }
+                })
             }
             toggle("Playing", em.playing) { em.playing = it }
             gap()
