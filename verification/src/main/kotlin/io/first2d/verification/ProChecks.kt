@@ -179,8 +179,13 @@ fun commandPaletteChecks() = suite("command palette") {
 
     // A prefix ranks above a later substring, which ranks above a keyword-only hit.
     palette.type('p')
-    check(palette.results.size >= 3)
-    check(palette.results.first().title == "Play fullscreen") { "prefix matches come first" }
+    // "Play fullscreen", "Play in dock" and "Pause or resume" all prefix-match "p", so the first
+    // result is whichever sorts first by title, and all three still beat the keyword-only hits.
+    val prefixed = palette.results.take(3).map { it.title }.toSet()
+    check(prefixed == setOf("Play fullscreen", "Play in dock", "Pause or resume")) {
+        "prefix matches must rank first, got ${palette.results.map { it.title }}"
+    }
+    check(palette.results.drop(3).none { it.title.startsWith("P", ignoreCase = true) })
 
     // Typing narrows, and the query is case-insensitive.
     palette.show(all)
