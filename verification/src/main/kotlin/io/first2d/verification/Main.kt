@@ -81,7 +81,14 @@ fun suite(label: String, body: () -> Unit) {
     try {
         body()
     } catch (ex: Throwable) {
-        val message = ex.message ?: ex.javaClass.simpleName
+        // A bare check() reports only "Check failed", which does not say which line failed, so the
+        // offending source position is appended from the trace. This is what makes a CI annotation
+        // actionable instead of merely red.
+        val where = ex.stackTrace.firstOrNull { frame ->
+            frame.className.startsWith("io.first2d.verification") && frame.fileName != null &&
+                !frame.methodName.startsWith("suite")
+        }?.let { " at ${it.fileName}:${it.lineNumber}" } ?: ""
+        val message = (ex.message ?: ex.javaClass.simpleName) + where
         println("FAIL $label")
         println("FAILED SUITE: $label: $message")
         throw IllegalStateException("[$label] $message", ex)
