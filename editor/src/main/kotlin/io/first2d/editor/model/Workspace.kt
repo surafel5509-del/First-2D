@@ -5,7 +5,7 @@ import java.util.Properties
 import io.first2d.project.atomicWrite
 
 enum class Tool { PAN, SELECT, MOVE, ROTATE, SCALE }
-enum class Dock { PROJECT, CONSOLE, ANIMATION, PROFILER }
+enum class Dock { PROJECT, CONSOLE, ANIMATION, EFFECTS, PROFILER }
 
 /** Per-device preferences, never copied into a game archive. */
 class Workspace(private val file: File) {

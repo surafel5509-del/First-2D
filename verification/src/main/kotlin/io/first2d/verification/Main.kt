@@ -19,6 +19,7 @@ fun main(args: Array<String>) {
     particleProChecks()
     commandPaletteChecks()
     scriptIntelligenceChecks()
+    effectsLibraryChecks()
     undoBudgetChecks()
     particlePreviewChecks()
     mixerChecks()

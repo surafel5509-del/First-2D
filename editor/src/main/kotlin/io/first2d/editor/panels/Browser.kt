@@ -16,7 +16,7 @@ class Browser(val app: Studio) {
     private val layout get() = app.layout
     private val root get() = app.store.assets
     private val thumb = TextureRegion()
-    private val tabs = listOf("folder", "square-terminal", "film", "activity")
+    private val tabs = listOf("folder", "square-terminal", "film", "sparkles", "activity")
     private var folder = ""
     private var query = ""
     private var selection = ""
@@ -41,7 +41,7 @@ class Browser(val app: Studio) {
         clip(a)
         fill(a.x, a.y, a.w, a.h, Ink.PANEL)
         val head = if (touch) 43 else 37
-        val tabW = minOf(117, (a.w - 46) / 4)
+        val tabW = minOf(117, (a.w - 46) / 5)
         fill(a.x, a.y, a.w, head, Ink.BAR)
         for (tab in Dock.entries) {
             val x = a.x + tab.ordinal * tabW
@@ -67,6 +67,7 @@ class Browser(val app: Studio) {
             Dock.PROJECT -> assets(area)
             Dock.CONSOLE -> console(area)
             Dock.ANIMATION -> animation(area)
+            Dock.EFFECTS -> effects(area)
             Dock.PROFILER -> profiler(area)
         }
         clip(null)

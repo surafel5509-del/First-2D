@@ -239,10 +239,7 @@ fun scriptIntelligenceChecks() = suite("script intelligence") {
 
     // The hint table is hand-kept, so it is diffed against the file that really binds the globals.
     // Both are located by walking up from the working directory, because the job runs from a module.
-    fun sourceAt(relative: String): java.io.File = generateSequence(java.io.File("").absoluteFile) { it.parentFile }
-        .map { it.resolve(relative) }
-        .firstOrNull { it.isFile } ?: error("$relative not found from ${java.io.File("").absolutePath}")
-    val scripts = sourceAt("scripting/src/main/kotlin/io/first2d/scripting/Scripts.kt")
+    val scripts = sourceNear("scripting/src/main/kotlin/io/first2d/scripting/Scripts.kt")
     val bound = Regex("""g\.set\("([A-Za-z_][A-Za-z0-9_]*)"""")
         .findAll(scripts.readText()).map { it.groupValues[1] }.toSet()
     check(bound.size > 30) { "Only ${bound.size} bindings found; the pattern is wrong" }
@@ -303,4 +300,55 @@ fun scriptIntelligenceChecks() = suite("script intelligence") {
     check(method.none { it.message.contains("'next'") || it.message.contains("'t'") })
     // A comment is not code.
     check(hints.diagnose("-- teleport()\nupdate(1)\n").none { it.message.contains("teleport") })
+}
+
+/** Locates a repository source from whichever module the suite was started in. */
+internal fun sourceNear(relative: String): java.io.File =
+    generateSequence(java.io.File("").absoluteFile) { it.parentFile }
+        .map { it.resolve(relative) }
+        .firstOrNull { it.isFile } ?: error("$relative not found from ${java.io.File("").absolutePath}")
+
+fun effectsLibraryChecks() = suite("effects library") {
+    val presets = io.first2d.editor.panels.ParticlePresets
+
+    // Every preset must write a playable, valid emitter: a library entry that fails validation or
+    // never emits is a broken card in the panel.
+    check(presets.all.size >= 7) { "expected a full library, got ${presets.all.size}" }
+    check(presets.all.map { it.name }.toSet().size == presets.all.size) { "preset names must be unique" }
+    for (preset in presets.all) {
+        val em = Emitter()
+        preset.apply(em)
+        val valid = runCatching { io.first2d.project.Validation.emitter(em) }
+        check(valid.isSuccess) { "preset ${preset.name} produced invalid values: ${valid.exceptionOrNull()?.message}" }
+        check(em.maxParticles in 1..4096) { "${preset.name} must cap its particle count, got ${em.maxParticles}" }
+        check(em.life > 0f) { "${preset.name} must live for a positive time" }
+    }
+
+    // Applying a preset makes it report as the current preset, which is how the card shows "Active".
+    for (preset in presets.all) {
+        val em = Emitter()
+        preset.apply(em)
+        check(preset.matches(em)) { "${preset.name} does not match the emitter it just wrote" }
+        check(presets.nameFor(em) == preset.name) { "nameFor gave ${presets.nameFor(em)} for ${preset.name}" }
+    }
+
+    // An emitter nobody wrote reads as Custom rather than as an arbitrary preset.
+    val bespoke = Emitter().apply { rate = 13f; life = 3.3f; maxParticles = 99 }
+    check(presets.nameFor(bespoke) == "Custom") { "an unmodified emitter must read as Custom" }
+
+    // Applying a preset twice is idempotent: the second write cannot drift the emitter.
+    val first = Emitter().also { presets.fire.apply(it) }
+    val snapshot = first.let { "${it.rate}|${it.life}|${it.maxParticles}|${it.spread}|${it.gravity}" }
+    presets.fire.apply(first)
+    val again = "${first.rate}|${first.life}|${first.maxParticles}|${first.spread}|${first.gravity}"
+    check(snapshot == again) { "applying a preset twice drifted: $snapshot -> $again" }
+
+    // The panel is reachable: the dock has a tab and the dispatcher draws it.
+    val dock = io.first2d.editor.model.Dock.entries.map { it.name }
+    check("EFFECTS" in dock) { "the dock must offer an effects tab, has $dock" }
+    val browser = sourceNear("editor/src/main/kotlin/io/first2d/editor/panels/Browser.kt").readText()
+    check(browser.contains("Dock.EFFECTS -> effects(area)")) { "the effects tab is not dispatched" }
+    val panel = sourceNear("editor/src/main/kotlin/io/first2d/editor/panels/EffectsDock.kt").readText()
+    check(panel.contains("preset.apply(em)")) { "the panel must write presets" }
+    check(panel.contains("ParticlePresets.all")) { "the panel must list the library" }
 }
