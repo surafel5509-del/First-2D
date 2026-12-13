@@ -53,10 +53,12 @@ android {
         }
     }
     sourceSets {
-        getByName("main").jniLibs.srcDir(nativeOutput)
-        // Values, themes and launcher icons live in src/main/res so neither flavor has to provide
-        // them; the game flavor adds only the project's own staged values and manifest.
-        res.srcDirs("src/main/res", "src/editor/res")
+        getByName("main") {
+            jniLibs.srcDir(nativeOutput)
+            // Values, themes and launcher icons live in src/main/res so neither flavor has to
+            // provide them; the game flavor adds only the project's own staged values and manifest.
+            res.srcDirs("src/main/res", "src/editor/res")
+        }
         getByName("editor").assets.srcDir(starter)
         getByName("game") {
             assets.srcDir(stage?.resolve("data") ?: gameStage.resolve("data"))
