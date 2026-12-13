@@ -16,14 +16,6 @@ on:
         required: true
         default: "samples/CloudHop"
         type: string
-      flavor:
-        description: "Application flavor"
-        required: true
-        default: game
-        type: choice
-        options:
-          - game
-          - editor
       release:
         description: "Release (minified off, unsigned unless keystore secrets exist)"
         required: true
@@ -91,9 +83,15 @@ jobs:
           if-no-files-found: ignore
 
   apk:
-    name: Assemble ${{ inputs.flavor || 'game' }} APK
+    # Both flavors ship: the game APK is what an exported project becomes, and the editor APK is
+    # what the Studio is. Building only one leaves the other's launch path unproven.
+    name: Assemble ${{ matrix.flavor }} APK
     needs: suites
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [game, editor]
     steps:
       - uses: actions/checkout@v5
 
@@ -166,7 +164,7 @@ jobs:
           FIRST2D_KEY_PASSWORD: ${{ secrets.FIRST2D_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          flavor="${{ inputs.flavor || 'game' }}"
+          flavor="${{ matrix.flavor }}"
           task=$( [ "$flavor" = "editor" ] && echo assembleEditorDebug || echo assembleGameDebug )
           if [ "${{ inputs.release }}" = "true" ]; then
             task=$( [ "$flavor" = "editor" ] && echo assembleEditorRelease || echo assembleGameRelease )
@@ -211,9 +209,15 @@ jobs:
           build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           echo "--- badging"
           "$build_tools/aapt2" dump badging "$apk"
-          echo "--- project entries in the APK"
-          unzip -l "$apk" | grep -E "assets/(project\.json|Scripts/)" || {
-            echo "::error::The APK does not contain the staged project"; exit 1; }
+          if [ "${{ matrix.flavor }}" = "game" ]; then
+            echo "--- project entries in the APK"
+            unzip -l "$apk" | grep -E "assets/(project\.json|Scripts/)" || {
+              echo "::error::The APK does not contain the staged project"; exit 1; }
+          else
+            echo "--- editor assets (the sample it opens on first launch)"
+            unzip -l "$apk" | grep -E "assets/(project\.json|assets/)" | head -5 || {
+              echo "::error::The editor APK has no starter project"; exit 1; }
+          fi
           # The engine's built-in fonts and textures are classpath resources on a desktop JVM and
           # assets inside an APK. A classpath lookup cannot read an APK, so a build that omits them
           # installs and then closes on the first font. They are checked here, before upload.
@@ -226,6 +230,15 @@ jobs:
           done
           echo "--- native libraries"
           unzip -l "$apk" | grep -c "\.so$" | xargs -I{} echo "{} shared objects"
+          # A game APK without the backend's native library installs and then dies on the first
+          # frame with UnsatisfiedLinkError. Each packaged ABI must carry both libraries.
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            for lib in libgdx.so libgdx-box2d.so; do
+              unzip -l "$apk" | grep -q "lib/$abi/$lib$" || {
+                echo "::error::The APK has no lib/$abi/$lib; the app cannot start on that ABI"; exit 1; }
+            done
+          done
+          echo "natives present for arm64-v8a, armeabi-v7a and x86_64"
           # Signature is only meaningful when signing material was supplied.
           if [ -n "${FIRST2D_KEYSTORE:-}" ]; then
             "$build_tools/apksigner" verify --verbose "$apk"
@@ -237,7 +250,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: first2d-${{ inputs.flavor || 'game' }}-apk
+          name: first2d-${{ matrix.flavor }}-apk
           path: ${{ steps.inspect.outputs.apk }}
           if-no-files-found: error
           retention-days: 30
