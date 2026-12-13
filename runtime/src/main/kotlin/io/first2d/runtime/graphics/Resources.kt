@@ -4,10 +4,7 @@ import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.assets.AssetManager
 import com.badlogic.gdx.files.FileHandle
 import com.badlogic.gdx.graphics.Color
-import com.badlogic.gdx.graphics.GL20
-import com.badlogic.gdx.graphics.Pixmap
 import com.badlogic.gdx.graphics.Texture
-import com.badlogic.gdx.graphics.TextureData
 import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.TextureAtlas
 import com.badlogic.gdx.graphics.g2d.TextureRegion
@@ -16,7 +13,6 @@ import com.badlogic.gdx.utils.Disposable
 import io.first2d.engine.Scene
 import io.first2d.project.Validation
 import io.first2d.project.references
-import java.nio.ByteBuffer
 
 /** Project-scoped. Access, pump and dispose on the GL thread. */
 class Resources(val root: FileHandle, val report: (String) -> Unit) : Disposable {
@@ -29,8 +25,8 @@ class Resources(val root: FileHandle, val report: (String) -> Unit) : Disposable
     private val colors = HashMap<String, Color>()
     // A missing built-in must never abort startup: a solid pixel is a worse look than the shipped
     // marker, but an installed-game crash on launch is not a look at all.
-    val white = TextureRegion(builtin("pixel.png", Color.WHITE))
-    private val missing = TextureRegion(builtin("missing.png", Color.MAGENTA))
+    val white = TextureRegion(builtin("pixel.png", Builtin.WHITE))
+    private val missing = TextureRegion(builtin("missing.png", Builtin.MAGENTA))
     val textures get() = images.size + atlases.values.sumOf { it.textures.size }
 
     init {
@@ -41,40 +37,14 @@ class Resources(val root: FileHandle, val report: (String) -> Unit) : Disposable
     fun color(rgba: String): Color = colors.getOrPut(rgba) { Color.valueOf(rgba) }
 
     /**
-     * A built-in texture, or a 1x1 replacement if the engine's own resources cannot be read.
-     *
-     * The replacement is described as [TextureData] rather than a Pixmap so it is created from
-     * bytes, with no dependency on a decoder that a device might not have.
+     * A built-in texture, or an equivalent solid colour if the engine's own assets cannot be
+     * read anywhere. Only the last case is reported; the normal path is silent.
      */
-    private fun builtin(name: String, fallback: Color): Texture {
+    private fun builtin(name: String, fallback: Int): Texture {
         val file = Builtin.handle(name)
         if (file != null) runCatching { return Texture(file) }
-        // Only reached when the engine's own assets are absent in every location. Building the
-        // replacement still needs the GL context the caller already has; there is no worse case
-        // to fall back to than a colour correct to the marker's intent.
-        report("first2d/$name missing; using a plain texture")
-        val gl = Gdx.gl
-        val rgba = byteArrayOf(
-            (fallback.r * 255f).toInt().toByte(),
-            (fallback.g * 255f).toInt().toByte(),
-            (fallback.b * 255f).toInt().toByte(),
-            (fallback.a * 255f).toInt().toByte(),
-        )
-        val data = object : TextureData {
-            override fun getType() = TextureData.TextureDataType.Custom
-            override fun isManaged() = true
-            override fun load() = Unit
-            override fun prepare() = Unit
-            override fun consumeCustomData(target: Int) {
-                gl.glTexImage2D(target, 0, GL20.GL_RGBA, 1, 1, 0, GL20.GL_RGBA,
-                    GL20.GL_UNSIGNED_BYTE, ByteBuffer.allocateDirect(rgba.size).put(rgba).position(0))
-            }
-            override fun getWidth() = 1
-            override fun getHeight() = 1
-            override fun getFormat() = Pixmap.Format.RGBA8888
-            override fun useMipMaps() = false
-        }
-        return Texture(data)
+        report("first2d/$name missing; drawing a plain texture instead")
+        return Builtin.solid(fallback)
     }
 
     fun preload(scene: Scene) {

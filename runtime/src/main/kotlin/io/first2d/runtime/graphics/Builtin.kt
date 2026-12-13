@@ -2,7 +2,12 @@ package io.first2d.runtime.graphics
 
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.files.FileHandle
+import com.badlogic.gdx.graphics.GL20
+import com.badlogic.gdx.graphics.Pixmap
+import com.badlogic.gdx.graphics.Texture
+import com.badlogic.gdx.graphics.TextureData
 import com.badlogic.gdx.utils.GdxRuntimeException
+import java.nio.ByteBuffer
 
 /**
  * First2D's own UI resources: the built-in fonts, the white pixel and the missing-texture marker.
@@ -50,4 +55,45 @@ object Builtin {
 
     /** Forgets the answers; used by suites that point the engine at a different resource tree. */
     fun reset() = cache.clear()
+
+    /** Opaque white, the tint source for every untextured rectangle. */
+    const val WHITE = 0xffffffff.toInt()
+
+    /** The stand-in drawn where a project texture failed to load. */
+    const val MAGENTA = 0xff00ffff.toInt()
+
+    /**
+     * A 1x1 texture of one colour, built from bytes rather than a decoded image.
+     *
+     * This is the last resort when a built-in cannot be found: it still draws, so the frame is
+     * merely plain, and it needs no decoder or file that a device might be missing.
+     */
+    fun solid(rgba: Int): Texture = Texture(SolidData(rgba))
+
+    /** [TextureData] for a single colour: the upload path, without a Pixmap or a decoder. */
+    private class SolidData(private val rgba: Int) : TextureData {
+        private var prepared = false
+
+        override fun getType() = TextureData.TextureDataType.Custom
+        override fun isPrepared() = prepared
+        override fun prepare() { prepared = true }
+        override fun consumePixmap(): Pixmap = throw GdxRuntimeException("Custom data has no pixmap")
+        override fun disposePixmap() = false
+        override fun consumeCustomData(target: Int) {
+            val pixel = ByteBuffer.allocateDirect(4).apply {
+                put((rgba shr 16 and 0xff).toByte())
+                put((rgba shr 8 and 0xff).toByte())
+                put((rgba and 0xff).toByte())
+                put((rgba ushr 24 and 0xff).toByte())
+                position(0)
+            }
+            Gdx.gl.glTexImage2D(target, 0, GL20.GL_RGBA, 1, 1, 0,
+                GL20.GL_RGBA, GL20.GL_UNSIGNED_BYTE, pixel)
+        }
+        override fun getWidth() = 1
+        override fun getHeight() = 1
+        override fun getFormat() = Pixmap.Format.RGBA8888
+        override fun useMipMaps() = false
+        override fun isManaged() = true
+    }
 }
