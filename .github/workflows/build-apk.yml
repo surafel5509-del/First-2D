@@ -74,9 +74,18 @@ jobs:
       - name: Annotate suite failure
         if: failure()
         run: |
-          grep -E "^(e: |> Task .*FAILED|FAILURE|\* What went wrong|Caused by|> .*)" "$RUNNER_TEMP/suites.log" \
-            | tail -30 | sed 's/^/::error::/' || true
-          tail -60 "$RUNNER_TEMP/suites.log" | sed 's/^/::error::/' || true
+          log="$RUNNER_TEMP/suites.log"
+          # The Gradle failure block is the useful part; task lines above it are noise.
+          awk '/^FAILURE: Build failed/{p=1} p' "$log" | head -40 | sed 's/^/::error::/' || true
+          grep -E "^(e: |error:|Caused by:|> Task .*FAILED)" "$log" | head -20 | sed 's/^/::error::/' || true
+          grep -E "^(Exception in thread|java\.lang\.|IllegalState)" "$log" | head -10 | sed 's/^/::error::/' || true
+      - name: Upload suite log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suites-log
+          path: ${{ runner.temp }}/suites.log
+          if-no-files-found: ignore
 
   apk:
     name: Assemble ${{ inputs.flavor || 'game' }} APK
@@ -119,7 +128,17 @@ jobs:
 
       - name: Annotate staging failure
         if: failure()
-        run: tail -40 "$RUNNER_TEMP/stage.log" 2>/dev/null | sed 's/^/::error::/' || true
+        run: |
+          log="$RUNNER_TEMP/stage.log"
+          awk '/^FAILURE: Build failed/{p=1} p' "$log" | head -40 | sed 's/^/::error::/' || true
+          grep -E "^(e: |error:|Caused by:)" "$log" | head -20 | sed 's/^/::error::/' || true
+      - name: Upload staging log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-log
+          path: ${{ runner.temp }}/stage.log
+          if-no-files-found: ignore
 
       - name: Restore signing keystore
         if: inputs.release == true
@@ -165,8 +184,16 @@ jobs:
       - name: Annotate assemble failure
         if: failure()
         run: |
-          grep -E "^(e: |> Task .*FAILED|FAILURE|\* What went wrong|Caused by|error:|Execution failed)" "$RUNNER_TEMP/assemble.log" \
-            | tail -30 | sed 's/^/::error::/' || true
+          log="$RUNNER_TEMP/assemble.log"
+          awk '/^FAILURE: Build failed/{p=1} p' "$log" | head -50 | sed 's/^/::error::/' || true
+          grep -E "^(e: |error:|Caused by:|> Task .*FAILED)" "$log" | head -30 | sed 's/^/::error::/' || true
+      - name: Upload assemble log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assemble-log
+          path: ${{ runner.temp }}/assemble.log
+          if-no-files-found: ignore
 
       - name: Inspect the APK
         id: inspect
