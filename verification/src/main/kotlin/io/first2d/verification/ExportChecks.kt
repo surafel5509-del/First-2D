@@ -228,13 +228,13 @@ fun androidResourceChecks(root: File) = suite("android resources") {
     check("io.first2d.android.GameActivity" in read("src/game/AndroidManifest.xml"))
     check(File(android, "src/game/kotlin/io/first2d/android/GameActivity.kt").isFile)
     check(File(android, "src/editor/kotlin/io/first2d/android/StudioActivity.kt").isFile)
+    val gradle = read("build.gradle.kts")
     // Gradle's Kotlin DSL is only compiled on a machine with AGP, so a typo costs a CI round trip.
     // These are structural checks on the script text, not a substitute for compiling it.
     check("\n        res.srcDirs(" !in gradle) { "res.srcDirs must be called on a source set, not the container" }
     check("kotlinOptions" !in gradle) { "Kotlin 2.3 removed the kotlinOptions DSL" }
     check("compilerOptions" in gradle) { "The Android module must set compilerOptions.jvmTarget" }
     // The module must require a stage for game builds rather than falling back to the sample.
-    val gradle = read("build.gradle.kts")
     check("GradleException" in gradle && "first2dStage" in gradle) { "No stage requirement" }
     check("samples/CloudHop" !in gradle.substringAfter("getByName(\"game\")")) {
         "The game flavor must not reference the starter sample"
