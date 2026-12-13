@@ -82,6 +82,19 @@ fun androidStartupChecks(root: File) = suite("android startup resources") {
         }
     }
 
+    // Android drops the input processor when the activity leaves the foreground. Both adapters
+    // must install it again on resume, or a game that was merely switched away from comes back
+    // unable to read a single touch, which looks exactly like a frozen app.
+    val game = root.resolve("runtime/src/main/kotlin/io/first2d/runtime/GameApplication.kt").readText()
+    val studio = root.resolve("editor/src/main/kotlin/io/first2d/editor/Studio.kt").readText()
+    for ((name, source, install) in listOf(
+        Triple("GameApplication", game, "Gdx.input.inputProcessor = player"),
+        Triple("Studio", studio, "updateInput()"),
+    )) {
+        val resume = source.substringAfter("override fun resume()").substringBefore("\n    override fun")
+        check(install in resume) { "$name.resume() must reinstall the input processor" }
+    }
+
     // The resources must be committed, not merely present: CI checks out the repository.
     for (name in listOf("runtime/src/main/resources/first2d/ui.fnt",
         "runtime/src/main/resources/first2d/ui.png",

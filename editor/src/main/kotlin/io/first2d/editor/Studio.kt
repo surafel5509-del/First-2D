@@ -182,7 +182,15 @@ class Studio(val host: Host) : KtxApplicationAdapter {
         pointer.reset()
         attempt { save() }
     }
-    override fun resume() { Gdx.graphics.requestRendering() }
+    /**
+     * Leaving the app clears the input multiplexer on Android, so a Studio that was backgrounded
+     * for a moment came back ignoring every tap. `open()` has run before this can be called, so
+     * the processor can be rebuilt unconditionally.
+     */
+    override fun resume() {
+        updateInput()
+        Gdx.graphics.requestRendering()
+    }
     override fun dispose() {
         idle?.cancel()
         attempt { save() }

@@ -33,7 +33,15 @@ class GameApplication(private val root: String = "assets") : KtxApplicationAdapt
         player.frame(renderer, Gdx.graphics.deltaTime, 0, 0, Gdx.graphics.backBufferWidth, Gdx.graphics.backBufferHeight)
     }
     override fun pause() { player.suspend(); host.persist() }
-    override fun resume() { Gdx.input.inputProcessor = player }
+
+    /**
+     * The backend drops the input processor while the activity is not in front. Without putting
+     * it back, a game that was merely switched away from comes back unable to read any touch.
+     */
+    override fun resume() {
+        Gdx.input.inputProcessor = player
+        Gdx.graphics.requestRendering()
+    }
     override fun dispose() {
         host.persist()
         player.dispose(); renderer.dispose(); resources.dispose(); host.dispose()
