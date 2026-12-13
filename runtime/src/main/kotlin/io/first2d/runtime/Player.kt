@@ -89,9 +89,27 @@ class Player(val data: Project, start: Int, val resources: Resources,
             typing.cancel()
         }
         view.set(x, y, width, height).game(loaded)
+        // A script may retarget the camera at runtime; the document's own follow target is the
+        // starting point, not the only option.
+        if (session.followId != 0) loaded[session.followId]?.let { target ->
+            view.centerX = target.transform.x; view.centerY = target.transform.y
+        }
+        if (session.shakeLeft > 0f) shake(view)
         renderer.render(loaded, view, session.particles)
         hud.draw(loaded, view, session.controls)
     }
+    /**
+     * Camera shake, applied to the view rather than to any object, so it never changes game state.
+     * The offset decays with the remaining duration so a shake settles instead of stopping dead.
+     */
+    private fun shake(view: View) {
+        val fade = (session.shakeLeft / 0.4f).coerceIn(0f, 1f)
+        val amplitude = session.shakeAmplitude * fade
+        val phase = session.elapsed * 47f
+        view.centerX += kotlin.math.sin(phase.toDouble()).toFloat() * amplitude * view.units
+        view.centerY += kotlin.math.cos((phase * 1.7f).toDouble()).toFloat() * amplitude * view.units
+    }
+
     fun suspend() { session.controls.reset(); hud.releaseAll(session.controls) }
     override fun dispose() { suspend(); hud.dispose() }
 }

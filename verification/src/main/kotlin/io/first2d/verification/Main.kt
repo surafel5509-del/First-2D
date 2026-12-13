@@ -16,6 +16,8 @@ fun main(args: Array<String>) {
     ciStageChecks(sampleRoot())
     androidResourceChecks(sampleRoot().parentFile.parentFile)
     androidStartupChecks(sampleRoot().parentFile.parentFile)
+    particleProChecks()
+    commandPaletteChecks()
     undoBudgetChecks()
     particlePreviewChecks()
     mixerChecks()

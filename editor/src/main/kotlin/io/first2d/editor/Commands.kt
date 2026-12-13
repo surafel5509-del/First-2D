@@ -20,16 +20,34 @@ internal fun Studio.shortcut(key: Int): Boolean {
         when {
             ui.menuOpen -> ui.closeMenu()
             doc.editing -> { pointer.reset(); doc.cancel() }
+            // Leaving fullscreen keeps playing; a second Escape returns to the editor.
+            layout.fullscreen -> { layout.fullscreen = false; Gdx.graphics.requestRendering() }
             player != null -> stop()
             layout.maximize -> layout.maximize = false
             else -> projectMenu()
         }
         return true
     }
+    // Space or P pauses fullscreen play without leaving it, which is what a playtest needs.
+    if (layout.fullscreen && player != null && (key == Keys.SPACE || key == Keys.P)) {
+        layout.paused = !layout.paused
+        return true
+    }
+    // The palette is checked before every other Ctrl shortcut, because it must be reachable from
+    // any state: playing, mid-transaction, or with a modal editor open.
+    if (ctrl && key == Keys.K) {
+        if (palette.open) palette.close() else palette.show(commands())
+        return true
+    }
     // Ctrl+Shift+P stages the archive the Android workflow consumes. It must be tested before the
     // plain Ctrl+P check, which would otherwise swallow it and start Play instead.
     if (ctrl && key == Keys.P && Gdx.input.isKeyPressed(Keys.SHIFT_LEFT)) { attempt { ciArchive() }; return true }
-    if (key == Keys.F5 || ctrl && key == Keys.P) { attempt { play() }; return true }
+    // F5 plays fullscreen, Shift+F5 plays in the dock, so both are one keystroke away.
+    if (key == Keys.F5 || ctrl && key == Keys.P) {
+        val fullscreen = !Gdx.input.isKeyPressed(Keys.SHIFT_LEFT)
+        attempt { play(fullscreen) }
+        return true
+    }
     if (player != null || doc.editing) return false
     attempt {
         if (ctrl) when (key) {

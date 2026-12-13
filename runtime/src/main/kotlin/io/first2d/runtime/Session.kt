@@ -60,6 +60,21 @@ class Session(private val source: Project, start: Int = source.start,
     private val sceneMap = HashMap<Int, Entity>()
     val particles = Particles()
 
+    /** Seconds of simulated time since this session started. Scripts read it through `time()`. */
+    var elapsed = 0f
+        private set
+    /** Entity id the active camera follows, or 0. Set from a script through `follow()`. */
+    var followId = 0
+        private set
+    /** Remaining camera shake, in pixels and seconds. */
+    var shakeAmplitude = 0f
+        private set
+    var shakeLeft = 0f
+        private set
+    /** Global simulation rate. 0 pauses the world without pausing the app. */
+    var timeScale = 1f
+        private set
+
     /** Emission is simulation state, so it advances on the fixed tick with everything else. */
     private fun emit(dt: Float) {
         val list = world.drawOrder
@@ -112,6 +127,26 @@ class Session(private val source: Project, start: Int = source.start,
         override fun save(key: String, value: Any) { host?.save()?.any(key, value) }
         override fun load(key: String): Any? = host?.save()?.any(key)
         override fun erase(key: String) { host?.save()?.remove(key) }
+        override fun currentWorld(): World = world
+        override fun time() = elapsed
+        override fun burst(id: Int, amount: Int): Boolean {
+            val e = world[id] ?: return false
+            val emitter = e.emitter ?: return false
+            particles.burst(id, e.transform.x, e.transform.y, emitter,
+                amount.takeIf { it >= 0 } ?: emitter.burst)
+            return true
+        }
+        override fun setPlaying(id: Int, playing: Boolean): Boolean {
+            val emitter = world[id]?.emitter ?: return false
+            emitter.playing = playing
+            return true
+        }
+        override fun follow(id: Int) { followId = if (world[id] == null) 0 else id }
+        override fun shake(amplitude: Float, duration: Float) {
+            shakeAmount = amplitude.coerceIn(0f, 64f)
+            shakeLeft = duration.coerceIn(0f, 10f)
+        }
+        override fun setTimeScale(scale: Float) { timeScale = scale.coerceIn(0f, 8f) }
     }
 
     private fun bodies(): Bodies? = physics ?: mover
@@ -179,6 +214,14 @@ class Session(private val source: Project, start: Int = source.start,
     /** Rebuild systems for the current world and attach scripts referenced by it. */
     private fun prepare() {
         val w = world
+        // A new world means a new scene or a restart: stale particles would drift in from the
+        // old one. Emitters that ask to be pre-warmed are then filled to a steady state.
+        particles.clear()
+        for (e in w.scene.entities) {
+            val emitter = e.emitter ?: continue
+            if (!e.enabled || emitter.prewarm <= 0f) continue
+            particles.prewarm(e.id, e.transform.x, e.transform.y, emitter)
+        }
         host?.setMix(source.mix)
         for (sound in sounds.values) host?.stopSound(sound)
         sounds.clear(); scripts.clear()
@@ -220,6 +263,16 @@ class Session(private val source: Project, start: Int = source.start,
     }
 
     override fun update(dt: Float) {
+        // Slow motion and hit-stop scale every system, not just the scripts.
+        val scaled = dt * timeScale.coerceIn(0f, 8f)
+        elapsed += scaled
+        if (shakeLeft > 0f) shakeLeft = (shakeLeft - dt).coerceAtLeast(0f)
+        if (shakeLeft == 0f) shakeAmplitude = 0f
+        advance(scaled)
+    }
+
+    /** The simulation step itself, already scaled by [timeScale]. */
+    private fun advance(dt: Float) {
         requested?.let {
             world = load(it); index = it; controls.reset(); requested = null
             prepare()

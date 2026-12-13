@@ -115,6 +115,18 @@ object Validation {
         require(speed.isFinite() && gravity.isFinite() && spread.isFinite() && spin.isFinite())
         require(startSize in 0f..65536f && endSize in 0f..65536f && color.matches(from) && color.matches(to))
         if (texture.isNotEmpty()) asset(texture)
+        // Professional controls. Ranges are wide but finite: a NaN here would propagate into every
+        // particle and is not recoverable at runtime.
+        require(angle.isFinite() && angle in -3600f..3600f) { "Emitter angle must be finite" }
+        require(wind.isFinite() && abs(wind) <= 100000f) { "Emitter wind must be finite" }
+        require(radius.isFinite() && radius in 0f..65536f) { "Emitter radius must be 0..65536" }
+        require(damping in 0f..32f) { "Damping is a per-second fraction, 0..32" }
+        require(speedSpread in 0f..2f && lifeSpread in 0f..1f && sizeSpread in 0f..1f && spinSpread in 0f..2f) {
+            "Emitter spread values are fractions: speed 0..2, the rest 0..1"
+        }
+        require(prewarm in 0f..30f) { "Prewarm is seconds, 0..30" }
+        require(maxParticles in 1..4096) { "An emitter may keep 1..4096 particles alive" }
+        require(pulse in 0f..1f && pulseRate in .01f..60f) { "Pulse is 0..1 at 0.01..60 Hz" }
     }
 
     /** Reject degenerate and concave fixtures before entering native Box2D. */

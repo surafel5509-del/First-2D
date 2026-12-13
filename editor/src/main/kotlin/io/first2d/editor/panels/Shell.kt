@@ -103,6 +103,11 @@ class Shell(private val app: Studio) {
         text(doc.project.title, x, cy, titleWidth, Ink.TEXT, 14, true)
         icon("chevron-down", x + titleWidth + 10, cy, 15)
         if (stopped && hit(0, 0, x + titleWidth + 25, toolbar)) later { app.projectMenu() }
+        // A discoverable way in: the palette is the fastest route to every command, and nobody
+        // finds it from a keystroke alone.
+        if (w > 760) {
+            if (push("Commands", "command", w / 2 - 174, by, 96)) later { app.palette.show(app.commands()) }
+        }
         if (w > 990) {
             val ax = x + titleWidth + 42
             fill(ax, cy - 11, 1, 22, Ink.EDGE)
@@ -116,10 +121,16 @@ class Shell(private val app: Studio) {
         card(center - 65, top, 130, bh, Ink.CARD)
         card(center - 65, top, 44, bh, if (game == null) Ink.ACCENT else 0xcd535e)
         icon(if (game == null) "play" else "square", center - 43, cy, 17, Ink.WHITE)
-        if (hover(center - 65, top, 44, bh)) hint(if (stopped) "Play   F5" else "Stop   F5")
-        if (hit(center - 65, top, 44, bh)) later { drawer = ""; app.play() }
-        if (button("pause", "Pause", center - 20, top, game?.paused == true, width = 42, height = bh,
-                enabled = game != null)) later { game?.paused = game?.paused != true }
+        if (hover(center - 65, top, 44, bh)) hint(if (stopped) "Play fullscreen   F5" else "Stop   F5")
+        if (hit(center - 65, top, 44, bh)) later { drawer = ""; app.play(fullscreen = true) }
+        if (button("minimize-2", "Play in dock   Shift+F5", center - 112, top, width = 42, height = bh,
+                enabled = stopped)) later { drawer = ""; app.play(fullscreen = false) }
+        // Pause is studio state, not just the Player's, because the fullscreen view reads it too.
+        if (button("pause", "Pause   P", center - 20, top, layout.paused, width = 42, height = bh,
+                enabled = game != null)) later {
+            layout.paused = !layout.paused
+            game?.paused = layout.paused
+        }
         fill(center + 22, top + 6, 1, bh - 12, Ink.EDGE)
         if (button("step-forward", "Single step", center + 23, top, width = 42, height = bh,
                 enabled = game != null)) later { game?.step() }

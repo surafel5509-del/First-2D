@@ -28,6 +28,10 @@ class Workspace(private val file: File) {
     var x = 0f
     var y = 0f
     var game = false
+    /** Game-wide pause, owned by the studio so the fullscreen view and the dock agree. */
+    var paused = false
+    /** Play the game over the whole window instead of inside the scene dock. */
+    var fullscreen = false
     var maximize = false
     var multiple = false
     var debug = false

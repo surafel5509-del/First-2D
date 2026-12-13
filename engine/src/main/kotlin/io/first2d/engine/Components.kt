@@ -45,6 +45,19 @@ class Light {
     var rays = 64
 }
 
+/**
+ * How a particle's colour and opacity change over its life.
+ *
+ * INSIDE_OUT starts at [from] and fades to [to]; OUTSIDE_IN is the reverse; FLASH reaches [to] at
+ * the halfway point and returns; FADE_IN reaches full opacity before fading; RANDOM picks a
+ * per-particle constant colour between the two ends.
+ */
+enum class Ramp { INSIDE_OUT, OUTSIDE_IN, FLASH, FADE_IN, RANDOM }
+
+/**
+ * A particle emitter. Defaults reproduce the oldest documents exactly, so adding a field never
+ * changes how an existing effect looks until the field is edited.
+ */
 class Emitter {
     var texture = ""
     var burst = 12
@@ -58,6 +71,36 @@ class Emitter {
     var endSize = 2f
     var from = "ffc969ff"
     var to = "ff895000"
+
+    // --- Professional controls. Each has a neutral default. ---
+
+    /** Direction the cone points, in degrees. 90 is straight up, which is the historical behaviour. */
+    var angle = 90f
+    /** Per-particle variance applied to [speed], as a fraction of it. 0 keeps the old fixed speed. */
+    var speedSpread = 0f
+    /** Per-particle variance applied to [life], as a fraction of it. */
+    var lifeSpread = 0.5f
+    /** Per-particle variance applied to [startSize], as a fraction of it. */
+    var sizeSpread = 0f
+    /** Rotation velocity is randomised within this fraction of [spin]. */
+    var spinSpread = 1f
+    /** Drag as a fraction of velocity shed per second. */
+    var damping = 0f
+    /** Horizontal acceleration, added to [gravity]. */
+    var wind = 0f
+    /** Radius around the emitter origin that particles spawn inside. */
+    var radius = 0f
+    /** Colour and opacity curve over the particle's life. */
+    var ramp = Ramp.INSIDE_OUT
+    /** Emission begins immediately; cleared to start the effect from a script or an event. */
+    var playing = true
+    /** Particles already alive when the scene loads, so an ambient effect does not fade up. */
+    var prewarm = 0f
+    /** Hard cap on particles alive at once, per emitter. */
+    var maxParticles = 512
+    /** Modulates the launch speed over time. 0 disables; 1 pulses at [pulseRate]. */
+    var pulse = 0f
+    var pulseRate = 1f
 }
 
 enum class WidgetKind { LABEL, BUTTON, IMAGE, PANEL, PROGRESS, SLIDER, INPUT, COLUMN, ROW, SCROLL }

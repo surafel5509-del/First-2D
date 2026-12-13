@@ -37,7 +37,8 @@ class ParticleRenderer(private val resources: Resources) : Disposable {
         for (i in 0 until live) {
             val e = world[particles.id(i)] ?: continue
             val spec = e.emitter ?: continue
-            val progress = particles.progress(i)
+            // The emitter's ramp reshapes colour and opacity; size interpolation stays linear.
+            val progress = particles.rampAt(i, spec.ramp)
             val size = particles.sizeOf(i)
             if (size <= 0f) continue
             // Particles from one emitter share a texture; only rebind when it changes.
@@ -45,19 +46,26 @@ class ParticleRenderer(private val resources: Resources) : Disposable {
             blend(spec.from, spec.to, progress)
             batch.setColor(tint)
             val half = size * .5f
-            batch.draw(texture, particles.x(i) - half, particles.y(i) - half, size, size)
+            // Draw about the centre so spin rotates the particle instead of orbiting it.
+            batch.draw(texture, particles.x(i) - half, particles.y(i) - half,
+                half, half, size, size, 1f, 1f, particles.angleOf(i))
             drawn++
         }
         batch.end()
         Gdx.gl.glDisable(GL20.GL_BLEND)
     }
 
-    /** Colour ramps from the emitter's from-colour to its to-colour over the particle's life. */
+    /**
+     * Colour ramps from the emitter's from-colour to its to-colour over the particle's life.
+     * Alpha is interpolated separately because `lerp` already multiplies all four channels.
+     */
     private fun blend(from: String, to: String, progress: Float) {
+        val t = progress.coerceIn(0f, 1f)
         first.set(resources.color(from))
         last.set(resources.color(to))
-        tint.set(first).lerp(last, progress.coerceIn(0f, 1f))
-        tint.a = first.a + (last.a - first.a) * progress
+        val alpha = first.a + (last.a - first.a) * t
+        tint.set(first).lerp(last, t)
+        tint.a = alpha
     }
 
     override fun dispose() = batch.dispose()

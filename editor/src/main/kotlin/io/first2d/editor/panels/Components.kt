@@ -79,16 +79,42 @@ internal fun Inspector.components(e: Entity) {
     e.emitter?.let { em ->
         if (section("Particles", "sparkles", Ink.VIOLET) { e.emitter = null }) {
             asset("Texture", em.texture, io.first2d.runtime.graphics.Resources.IMAGE_TYPES) { em.texture = it }
-            number("Rate", em.rate) { em.rate = it.coerceIn(0f, 400f) }
-            field("Burst", em.burst.toString()) { em.burst = (it.toIntOrNull() ?: em.burst).coerceIn(0, 500) }
-            number("Life", em.life) { em.life = it.coerceIn(.05f, 20f) }
-            number("Speed", em.speed) { em.speed = it.coerceIn(0f, 2000f) }
+            // A preset is a starting point, never a lock: it writes the fields and the designer
+            // keeps every control below.
+            action("Preset  ·  ${ParticlePresets.nameFor(em)}", "wand-2") {
+                ui.menu(ParticlePresets.all.map { Option(it.name, "sparkles") { doc.edit { it.apply(em) } } })
+            }
+            toggle("Playing", em.playing) { em.playing = it }
+            gap()
+            number("Rate", em.rate) { em.rate = it.coerceIn(0f, 2000f) }
+            field("Burst", em.burst.toString()) { em.burst = (it.toIntOrNull() ?: em.burst).coerceIn(0, 4096) }
+            field("Max alive", em.maxParticles.toString()) {
+                em.maxParticles = (it.toIntOrNull() ?: em.maxParticles).coerceIn(1, 4096)
+            }
+            number("Life", em.life) { em.life = it.coerceIn(.05f, 60f) }
+            number("Life ±", em.lifeSpread) { em.lifeSpread = it.coerceIn(0f, 1f) }
+            gap()
+            number("Angle", em.angle) { em.angle = it }
+            number("Speed", em.speed) { em.speed = it.coerceIn(0f, 4000f) }
+            number("Speed ±", em.speedSpread) { em.speedSpread = it.coerceIn(0f, 2f) }
             number("Spread", em.spread) { em.spread = it.coerceIn(0f, 360f) }
+            number("Radius", em.radius) { em.radius = it.coerceIn(0f, 4096f) }
+            gap()
             number("Gravity", em.gravity) { em.gravity = it }
+            number("Wind", em.wind) { em.wind = it }
+            number("Damping", em.damping) { em.damping = it.coerceIn(0f, 16f) }
             number("Spin", em.spin) { em.spin = it }
+            number("Spin ±", em.spinSpread) { em.spinSpread = it.coerceIn(0f, 2f) }
+            gap()
             pair("Size", em.startSize, em.endSize, "SE") { a, b -> em.startSize = a; em.endSize = b }
+            number("Size ±", em.sizeSpread) { em.sizeSpread = it.coerceIn(0f, 1f) }
+            choice("Ramp", em.ramp, Ramp.entries) { em.ramp = it }
             color("From", em.from) { em.from = it }
             color("To", em.to) { em.to = it }
+            gap()
+            number("Pulse", em.pulse) { em.pulse = it.coerceIn(0f, 1f) }
+            number("Pulse Hz", em.pulseRate) { em.pulseRate = it.coerceIn(.01f, 60f) }
+            number("Prewarm s", em.prewarm) { em.prewarm = it.coerceIn(0f, 30f) }
             gap()
         }
     }

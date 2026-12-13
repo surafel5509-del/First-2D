@@ -214,6 +214,24 @@ class Scripts(private val host: ScriptHost) {
             instance.cancelled.add(id)
             Unit
         })
+        // --- Professional additions ---
+        g.set("rotation", none { api.rotation() })
+        g.set("rotate", one { api.setRotation(it.tofloat()); Unit })
+        g.set("scale", none { api.scale() })
+        g.set("setScale", one { api.setScale(it.tofloat()); Unit })
+        g.set("time", none { api.time() })
+        g.set("distance", one { api.distanceTo(it.toint()) })
+        g.set("setEnabled", two { id, on -> api.setEnabled(id.toint(), on.toboolean()); Unit })
+        g.set("isEnabled", one { api.enabled(it.toint()) })
+        g.set("value", one { api.value(it.toint()) })
+        g.set("burst", varargs { args ->
+            val id = args.arg(1).toint()
+            api.burst(id, if (args.narg() >= 2) args.arg(2).toint() else -1)
+        })
+        g.set("setPlaying", two { id, on -> api.setPlaying(id.toint(), on.toboolean()) })
+        g.set("follow", one { api.follow(it.toint()); Unit })
+        g.set("shake", two { a, d -> api.shake(a.tofloat(), d.tofloat()); Unit })
+        g.set("setTimeScale", one { api.setTimeScale(it.tofloat()); Unit })
         g.set("random", two { a, b ->
             val low = a.tofloat()
             low + (b.tofloat() - low) * java.util.concurrent.ThreadLocalRandom.current().nextFloat()

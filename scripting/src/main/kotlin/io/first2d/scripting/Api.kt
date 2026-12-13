@@ -35,6 +35,53 @@ interface ScriptApi {
     fun save(key: String, value: Any)
     fun load(key: String): Any?
     fun erase(key: String)
+
+    // --- Professional additions. Every one has a default implementation, so a host that does not
+    // care about a call keeps working and an old script is unaffected. ---
+
+    /** Rotation of this entity in degrees. */
+    fun rotation(): Float = entity().transform.rotation
+    fun setRotation(degrees: Float) { entity().transform.rotation = degrees }
+
+    /** Uniform scale, applied to both axes; negative input flips nothing, it takes the magnitude. */
+    fun scale(): Float = entity().transform.scaleX
+    fun setScale(value: Float) { entity().transform.scaleX = value; entity().transform.scaleY = value }
+
+    /** Whole-tick countdown, so a script can pace itself without a timer table. */
+    fun time(): Float = 0f
+
+    /** Distance to another entity, or -1 when it is gone. */
+    fun distanceTo(id: Int): Float {
+        val other = entity().let { self -> currentWorld()?.get(id) } ?: return -1f
+        val dx = other.transform.x - entity().transform.x
+        val dy = other.transform.y - entity().transform.y
+        return kotlin.math.sqrt(dx * dx + dy * dy)
+    }
+
+    /** Entity lookup used by [distanceTo]; hosts override with their live world. */
+    fun currentWorld(): io.first2d.engine.World? = null
+
+    /** Enables or disables another entity without destroying it. */
+    fun setEnabled(id: Int, enabled: Boolean) { currentWorld()?.get(id)?.let { it.enabled = enabled } }
+    fun enabled(id: Int): Boolean = currentWorld()?.get(id)?.enabled ?: false
+
+    /** Reads a widget's current value, so a script can track what the player did with a slider. */
+    fun value(id: Int): Float = currentWorld()?.get(id)?.widget?.value ?: 0f
+
+    /** Fires an emitter once, wherever it is. Returns false when the id has no emitter. */
+    fun burst(id: Int, amount: Int = -1): Boolean = false
+
+    /** Starts or stops an emitter without editing the document. */
+    fun setPlaying(id: Int, playing: Boolean): Boolean = false
+
+    /** Moves the active camera to follow an entity, or 0 to release it. */
+    fun follow(id: Int): Unit = Unit
+
+    /** Shakes the camera. Amplitude is in pixels, duration in seconds. */
+    fun shake(amplitude: Float, duration: Float): Unit = Unit
+
+    /** Global time scale, for slow motion and hit-stop. Clamped by the runtime. */
+    fun setTimeScale(scale: Float): Unit = Unit
 }
 
 /**

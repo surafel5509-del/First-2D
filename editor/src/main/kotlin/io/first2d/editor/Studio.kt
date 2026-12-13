@@ -50,13 +50,42 @@ class Studio(val host: Host) : KtxApplicationAdapter {
         private set
     private var gameHost: GameHost? = null
     val stats = io.first2d.runtime.Stats()
+    /** Searchable launcher for every command, opened with Ctrl+K. */
+    val palette = io.first2d.editor.ui.CommandPalette()
     private val keys = object : KtxInputAdapter {
-        override fun keyDown(keycode: Int): Boolean =
-            if (::_scriptEditor.isInitialized && _scriptEditor.isOpen) scriptKey(keycode, false) else shortcut(keycode)
-        override fun keyTyped(character: Char): Boolean =
-            if (::_scriptEditor.isInitialized && _scriptEditor.isOpen) scriptKey(0, true, character) else false
+        override fun keyDown(keycode: Int): Boolean {
+            if (palette.open) return paletteKey(keycode, 0.toChar())
+            return if (::_scriptEditor.isInitialized && _scriptEditor.isOpen) scriptKey(keycode, false) else shortcut(keycode)
+        }
+        override fun keyTyped(character: Char): Boolean {
+            if (palette.open) return paletteKey(0, character)
+            return if (::_scriptEditor.isInitialized && _scriptEditor.isOpen) scriptKey(0, true, character) else false
+        }
     }
     /** The script editor owns the keyboard while it is open; typing must never reach a shortcut. */
+    /**
+     * While the palette is open it owns the keyboard: arrows and Enter drive it, and typing filters
+     * rather than reaching a shortcut or the script editor.
+     */
+    private fun paletteKey(keycode: Int, character: Char): Boolean {
+        if (!palette.open) return false
+        when (keycode) {
+            Keys.ESCAPE, Keys.BACK -> palette.close()
+            Keys.ENTER, Keys.NUMPAD_ENTER -> {
+                val command = palette.chosen()
+                palette.close()
+                attempt { command?.run() }
+            }
+            Keys.UP -> palette.move(-1)
+            Keys.DOWN, Keys.TAB -> palette.move(1)
+            Keys.BACKSPACE, Keys.DEL -> palette.backspace()
+            Keys.PAGE_UP -> repeat(5) { palette.move(-1) }
+            Keys.PAGE_DOWN -> repeat(5) { palette.move(1) }
+            else -> if (character != 0.toChar()) palette.type(character)
+        }
+        return true
+    }
+
     private fun scriptKey(keycode: Int, typ: Boolean, character: Char = 0.toChar()): Boolean {
         val editor = _scriptEditor
         val ctrl = Gdx.input.isKeyPressed(Keys.CONTROL_LEFT) || Gdx.input.isKeyPressed(Keys.CONTROL_RIGHT)
@@ -131,16 +160,27 @@ class Studio(val host: Host) : KtxApplicationAdapter {
         mux.addProcessor(pointer)
         Gdx.input.inputProcessor = mux
     }
-    fun play() {
+    /**
+     * Starts a playtest. [fullscreen] hands the whole window to the game; the default stays in the
+     * scene dock so a designer can keep editing around it. Both share one Player, so behaviour
+     * cannot drift between the two views.
+     */
+    fun play(fullscreen: Boolean = false) {
         if (player != null) { stop(); return }
         if (doc.editing) doc.finish()
         player = Player(doc.project, doc.index, resources, gameHost, ::report)
         layout.game = true
-        updateInput(); report("Playing ${doc.scene.name}")
+        layout.fullscreen = fullscreen
+        layout.paused = false
+        // A playtest is a fresh start, so the cursor is released for the game's own input.
+        pointer.reset()
+        updateInput(); report("Playing ${doc.scene.name}" + if (fullscreen) " (fullscreen)" else "")
     }
     fun stop() {
         player?.dispose(); player = null
         layout.game = false
+        layout.fullscreen = false
+        layout.paused = false
         pointer.reset(); updateInput()
     }
     override fun resize(width: Int, height: Int) {
@@ -154,6 +194,18 @@ class Studio(val host: Host) : KtxApplicationAdapter {
         ui.size(width, height, scale)
     }
     override fun render() {
+        // Fullscreen play owns the whole backbuffer: no shell, no docks, no status bar. It is the
+        // same Player and the same view object the docked view uses, so what is played here is
+        // exactly what an exported build shows.
+        val playing = player
+        if (playing != null && layout.fullscreen) {
+            ScreenUtils.clear(0f, 0f, 0f, 1f)
+            playing.paused = layout.paused
+            playing.frame(renderer, Gdx.graphics.deltaTime, 0, 0,
+                Gdx.graphics.backBufferWidth, Gdx.graphics.backBufferHeight)
+            renderOverlay()
+            return
+        }
         ScreenUtils.clear(.065f, .071f, .087f, 1f)
         ui.begin()
         val modal = ::_scriptEditor.isInitialized && _scriptEditor.isOpen
@@ -167,6 +219,8 @@ class Studio(val host: Host) : KtxApplicationAdapter {
         } else if (mixing) _mixer.draw(io.first2d.editor.ui.Area(0, 0, ui.w, ui.h))
         ui.blocked = false
         if (player == null) scenePanel.sheetEditor.update(Gdx.graphics.deltaTime)
+        // Drawn last so it sits over docks, overlays and the canvas alike.
+        ui.drawPalette(palette)
         attempt { ui.finish() }
         stats.sample(Gdx.graphics.deltaTime, doc.scene.entities.count { it.enabled }, renderer.draws,
             renderer.sprites, renderer.tiles, resources.textures)
@@ -177,6 +231,17 @@ class Studio(val host: Host) : KtxApplicationAdapter {
         if (mobile) Gdx.graphics.isContinuousRendering = player?.paused == false || pointer.held ||
             (::_scriptEditor.isInitialized && _scriptEditor.isOpen) || (::_mixer.isInitialized && _mixer.open)
     }
+    /** Escape hint and a way back out, drawn over fullscreen play. */
+    private fun renderOverlay() {
+        ui.begin()
+        val hint = "Esc  exit fullscreen" + if (layout.paused) "     Paused" else ""
+        ui.text(hint, 18, ui.h - 26, 420, io.first2d.editor.ui.Ink.SOFT, 13)
+        ui.icon("minimize-2", ui.w - 34, 22, 18, io.first2d.editor.ui.Ink.SOFT)
+        // `hit` already folds the click into the hover test, so it is the whole condition.
+        if (ui.hit(ui.w - 46, 8, 38, 38)) ui.later { layout.fullscreen = false }
+        ui.finish()
+    }
+
     override fun pause() {
         player?.suspend()
         pointer.reset()
