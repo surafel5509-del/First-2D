@@ -163,10 +163,14 @@ fun ciStageChecks(sample: File) = suite("ci staging") {
         check(unpacked.resolve("assets").walkTopDown().filter { it.isFile }.count() == dirAssets) {
             "Archive and directory staging differ in asset count"
         }
-        // Nothing may escape the stage, and no build input may be missing.
-        for (required in listOf("project.json", "assets", "Scripts/Player.lua")) {
+        // Nothing may escape the stage, and no build input may be missing. Asset paths inside the
+        // stage are relative to assets/, which is what the runtime loads from.
+        for (required in listOf("project.json", "assets", "assets/Scripts/Player.lua")) {
             check(unpacked.resolve(required).exists()) { "Archive stage is missing $required" }
         }
+        // The sample directory itself must never gain a staged copy: it would be exported inside
+        // itself on the next run. This is a regression that actually reached git once.
+        check(!sample.resolve("export").exists()) { "A staged export was written into the sample" }
 
         // The command line reports failure rather than exiting zero on bad input.
         for (args in listOf(
