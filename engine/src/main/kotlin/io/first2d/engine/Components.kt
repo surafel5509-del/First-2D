@@ -96,8 +96,14 @@ class Emitter {
     var playing = true
     /** Particles already alive when the scene loads, so an ambient effect does not fade up. */
     var prewarm = 0f
-    /** Hard cap on particles alive at once, per emitter. */
-    var maxParticles = 512
+    /**
+     * Hard cap on particles alive at once, per emitter.
+     *
+     * The default matches the pool's own historical ceiling, so a document written before this
+     * field existed behaves exactly as it did: a huge burst is clamped at 4096, never silently
+     * cut to a smaller number a designer never asked for.
+     */
+    var maxParticles = 4096
     /** Modulates the launch speed over time. 0 disables; 1 pulses at [pulseRate]. */
     var pulse = 0f
     var pulseRate = 1f
