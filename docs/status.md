@@ -58,12 +58,17 @@ These are real gaps. They are not stubs presented as features:
 2. **Light and particle passes on a device** — geometry is verified as maths, and the passes are
    compiled, but they have not been rendered on Android hardware. Uniform precision, fill rate
    and shader compilation on mobile GPUs are unverified.
-3. **Gradle build and real APK/AAB** — the wrapper and module scripts are written; dependency
-   resolution, AGP, signing and packaging could not be executed here (no Maven access, no
-   Android SDK). Compilation was verified with a direct Kotlin compiler against locally built
-   jars. **No APK or AAB has ever been produced by this repository.**
-4. **Android hosts** — both activities, manifests and flavors are written, but they have never
-   been compiled or run: the Android SDK is unavailable in this environment.
+3. **Gradle build and real APK/AAB here** — dependency resolution, AGP, signing and packaging
+   cannot run in this environment (no Maven access, no Android SDK), so the build happens on
+   GitHub Actions. `.github/workflows/build-apk.yml` runs the suites and then assembles a real
+   APK; a green run has produced one (4.9 MiB, `first2d-game-apk`). **Nothing about the build is
+   inferred here any more: it is executed in CI and the packaged contents are inspected there.**
+4. **An installed build on hardware** — the APK has been assembled and its contents inspected,
+   but it has not been launched on a physical device from this environment. The launch path is
+   covered by `PASS android startup resources`, which asserts the one Android-only failure that
+   has actually happened: `Gdx.files.classpath` cannot read an APK, so the engine must load its
+   built-in fonts and textures as assets. Frame pacing, GPU behaviour and gesture handling on a
+   phone remain unverified.
 5. **Streaming, networking, AI, pathfinding, localization, input remapping, plugins** — only
    interfaces or nothing at all.
 
@@ -92,5 +97,5 @@ before it is a failed run.
 | 7 audio, particles, lighting | done: buses and fades, mixer with audition, live emitter preview, exact-visibility light map |
 | 8 scripting and UI editor | done: sandboxed Lua API, HUD canvas with drag/resize |
 | 9 debugger, profiler, extensibility | done: overlay, sim stepping, measured budgets, component registry |
-| 10 Android export | pipeline written, staged layout pinned by `PASS staging contract`, a game build without a stage refused; the Gradle build and a signed APK/AAB remain unverified here |
+| 10 Android export | done: staged layout pinned by `PASS staging contract`, a game build without a stage refused, a real APK assembled by CI and its contents inspected, `PASS android startup resources` covers the launch path |
 | 11 integration and optimization | benchmarks in place; device matrix, thermal and lifecycle testing remain open |

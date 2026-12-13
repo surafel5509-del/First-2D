@@ -9,7 +9,7 @@ shipping path is a red run rather than a slower game.
 ```
 
 It prints one `PASS` line per suite and exits non-zero on the first failure. The run currently
-covers **33 suites**:
+covers **36 suites**:
 
 | # | Suite | What it proves |
 |---|---|---|
@@ -46,6 +46,13 @@ covers **33 suites**:
 | 31 | audio mixer | bus gain from the saved mix, live mix changes, persistence, out-of-range rejection |
 | 32 | script editor | buffer/caret invariants, undo and redo, joins, revert, validation, path guards |
 | 33 | engine | fixed clock, ordering, duplicate ids, signal removal during dispatch, input edges |
+| 34 | ci staging | `CiStage` expands a project directory into the layout the Android module reads |
+| 35 | android resources | manifests, themes, launcher icons and where each flavor's `app_name` may live |
+| 36 | android startup resources | no APK-reachable code reads its own resources through `Gdx.files.classpath`, both resource trees are mounted as assets, and every built-in the engine names exists |
+
+The last three are the ones that keep an installed build from closing on launch. `classpath` works
+on a desktop JVM and cannot read an APK, which is exactly the kind of difference no desktop run can
+catch, so it is asserted against the source rather than trusted.
 
 ## What a suite may assume
 
