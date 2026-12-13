@@ -1,23 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Shared manifest. It declares only what every build shares; each flavor supplies its own
+  <application> attributes and launcher activity:
+    editor -> src/editor/AndroidManifest.xml  (StudioActivity, StudioTheme)
+    game   -> the staged project manifest     (GameActivity, GameTheme, orientation)
+  Keeping the theme and activity out of here is what stops AGP's manifest merge from reporting
+  'is also present at ... value=(@style/StudioTheme)'.
+-->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- The Studio opens documents through SAF and needs no storage permission. -->
-    <application
-        android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
-        android:hardwareAccelerated="true"
-        android:theme="@style/StudioTheme">
-        <activity
-            android:name="io.first2d.android.StudioActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode|density|smallestScreenSize"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:screenOrientation="fullSensor"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-    </application>
+    <application android:hardwareAccelerated="true" />
 </manifest>

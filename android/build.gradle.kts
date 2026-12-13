@@ -65,6 +65,7 @@ android {
         getByName("editor") {
             assets.srcDir(starter)
             res.srcDir("src/editor/res")
+            manifest.srcFile("src/editor/AndroidManifest.xml")
         }
         getByName("game") {
             assets.srcDir(stage?.resolve("data") ?: gameStage.resolve("data"))

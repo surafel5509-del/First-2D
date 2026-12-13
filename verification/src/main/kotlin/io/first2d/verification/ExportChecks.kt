@@ -201,17 +201,19 @@ fun androidResourceChecks(root: File) = suite("android resources") {
     for (dir in icons) {
         check(File(dir, "ic_launcher.png").isFile) { "${dir.name} has no ic_launcher.png" }
     }
-    // AGP requires a main manifest; the game flavor replaces it with the staged one.
+    // AGP requires a main manifest. It may only declare what both flavors share: an application
+    // theme or activity there would be merged with the flavor's own and fail on a duplicate.
     check(File(android, "src/main/AndroidManifest.xml").isFile) { "No main manifest; AGP cannot build" }
-    check(!File(android, "src/editor/AndroidManifest.xml").exists()) {
-        "The editor flavor must not keep a manifest the main source set cannot see"
-    }
-    for (manifest in listOf("src/main/AndroidManifest.xml", "src/game/AndroidManifest.xml")) {
+    val main = read("src/main/AndroidManifest.xml")
+    check("@style/" !in main) { "The main manifest must not name a theme; the flavors differ" }
+    check("<activity" !in main) { "The main manifest must not declare an activity; the flavors differ" }
+    check(File(android, "src/editor/AndroidManifest.xml").isFile) { "The editor flavor needs its manifest" }
+    for (manifest in listOf("src/editor/AndroidManifest.xml", "src/game/AndroidManifest.xml")) {
         check("@mipmap/ic_launcher" in read(manifest)) { "$manifest does not use the launcher icon" }
     }
     // Every theme a manifest names must be defined, or the resource link step fails.
     val styles = read("src/main/res/values/styles.xml")
-    for (manifest in listOf("src/main/AndroidManifest.xml", "src/game/AndroidManifest.xml")) {
+    for (manifest in listOf("src/editor/AndroidManifest.xml", "src/game/AndroidManifest.xml")) {
         val theme = Regex("@style/(\\w+)").find(read(manifest))?.groupValues?.get(1)
             ?: error("$manifest names no theme")
         check("name=\"$theme\"" in styles) { "Theme $theme is not defined in styles.xml" }
@@ -230,7 +232,7 @@ fun androidResourceChecks(root: File) = suite("android resources") {
     check("src/editor/res" !in mainBlock) { "The editor's values leaked into main, and so into the game" }
     check(read("src/editor/res/values/strings.xml").contains("First2D Studio"))
     // The activity each manifest launches must exist in that flavor's sources.
-    check("io.first2d.android.StudioActivity" in read("src/main/AndroidManifest.xml"))
+    check("io.first2d.android.StudioActivity" in read("src/editor/AndroidManifest.xml"))
     check("io.first2d.android.GameActivity" in read("src/game/AndroidManifest.xml"))
     check(File(android, "src/game/kotlin/io/first2d/android/GameActivity.kt").isFile)
     check(File(android, "src/editor/kotlin/io/first2d/android/StudioActivity.kt").isFile)
