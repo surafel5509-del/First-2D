@@ -65,8 +65,18 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      # Gradle output goes to a file as well as the log: when a step fails, the reason is attached
+      # as an annotation, so a maintainer without log access can still see what broke.
       - name: Engine suites
-        run: ./gradlew --no-daemon :verification:ci
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :verification:ci --stacktrace 2>&1 | tee "$RUNNER_TEMP/suites.log"
+      - name: Annotate suite failure
+        if: failure()
+        run: |
+          grep -E "^(e: |> Task .*FAILED|FAILURE|\* What went wrong|Caused by|> .*)" "$RUNNER_TEMP/suites.log" \
+            | tail -30 | sed 's/^/::error::/' || true
+          tail -60 "$RUNNER_TEMP/suites.log" | sed 's/^/::error::/' || true
 
   apk:
     name: Assemble ${{ inputs.flavor || 'game' }} APK
@@ -89,9 +99,10 @@ jobs:
         id: stage
         run: |
           set -euo pipefail
+          set -o pipefail
           ./gradlew --no-daemon :project:stageCi \
             -Parchive="${{ inputs.project || 'samples/CloudHop' }}" \
-            -PstageDir="$RUNNER_TEMP/stage"
+            -PstageDir="$RUNNER_TEMP/stage" 2>&1 | tee "$RUNNER_TEMP/stage.log"
           echo "dir=$RUNNER_TEMP/stage" >> "$GITHUB_OUTPUT"
 
       - name: Show what will ship
@@ -105,6 +116,10 @@ jobs:
           echo "--- counts"
           printf 'assets: %s files\n' "$(find "$stage/data/assets" -type f | wc -l)"
           test -f "$stage/data/project.json"
+
+      - name: Annotate staging failure
+        if: failure()
+        run: tail -40 "$RUNNER_TEMP/stage.log" 2>/dev/null | sed 's/^/::error::/' || true
 
       - name: Restore signing keystore
         if: inputs.release == true
@@ -141,10 +156,17 @@ jobs:
               "-Pandroid.injected.signing.key.password=$FIRST2D_KEY_PASSWORD"
             )
           fi
+          set -o pipefail
           ./gradlew --no-daemon ":android:$task" \
             --stacktrace --warning-mode=all \
             -Pfirst2dStage="${{ steps.stage.outputs.dir }}" \
-            "${sign[@]}"
+            "${sign[@]}" 2>&1 | tee "$RUNNER_TEMP/assemble.log"
+
+      - name: Annotate assemble failure
+        if: failure()
+        run: |
+          grep -E "^(e: |> Task .*FAILED|FAILURE|\* What went wrong|Caused by|error:|Execution failed)" "$RUNNER_TEMP/assemble.log" \
+            | tail -30 | sed 's/^/::error::/' || true
 
       - name: Inspect the APK
         id: inspect
