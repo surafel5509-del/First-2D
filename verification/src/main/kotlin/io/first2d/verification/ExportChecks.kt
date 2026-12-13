@@ -229,11 +229,13 @@ fun androidResourceChecks(root: File) = suite("android resources") {
     check(File(android, "src/game/kotlin/io/first2d/android/GameActivity.kt").isFile)
     check(File(android, "src/editor/kotlin/io/first2d/android/StudioActivity.kt").isFile)
     val gradle = read("build.gradle.kts")
+    // Comments explain why these DSLs are gone, so the checks below read code only, not prose.
+    val code = gradle.lines().filterNot { it.trimStart().startsWith("//") }.joinToString("\n")
     // Gradle's Kotlin DSL is only compiled on a machine with AGP, so a typo costs a CI round trip.
     // These are structural checks on the script text, not a substitute for compiling it.
-    check("\n        res.srcDirs(" !in gradle) { "res.srcDirs must be called on a source set, not the container" }
-    check("kotlinOptions" !in gradle) { "Kotlin 2.3 removed the kotlinOptions DSL" }
-    check("compilerOptions" in gradle) { "The Android module must set compilerOptions.jvmTarget" }
+    check("\n        res.srcDirs(" !in code) { "res.srcDirs must be called on a source set, not the container" }
+    check(!Regex("\\bkotlinOptions\\s*\\{").containsMatchIn(code)) { "Kotlin 2.3 removed the kotlinOptions DSL" }
+    check("compilerOptions" in code) { "The Android module must set compilerOptions.jvmTarget" }
     // The module must require a stage for game builds rather than falling back to the sample.
     check("GradleException" in gradle && "first2dStage" in gradle) { "No stage requirement" }
     check("samples/CloudHop" !in gradle.substringAfter("getByName(\"game\")")) {

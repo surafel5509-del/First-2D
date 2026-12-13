@@ -46,8 +46,12 @@ object Ci {
             println("package=${settings.getProperty("packageId")} name=${settings.getProperty("appName")}")
             println("mainClass=io.first2d.android.GameActivity")
             0
-        } catch (ex: Exception) {
+        } catch (ex: IllegalArgumentException) {
+            // Bad input is a user error, not a crash: one line, no stack trace.
             System.err.println("stage failed: ${ex.message}")
+            1
+        } catch (ex: Exception) {
+            System.err.println("stage failed: $ex")
             ex.printStackTrace()
             1
         }
