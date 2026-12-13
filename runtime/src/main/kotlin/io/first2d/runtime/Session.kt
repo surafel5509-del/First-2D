@@ -143,7 +143,7 @@ class Session(private val source: Project, start: Int = source.start,
         }
         override fun follow(id: Int) { followId = if (world[id] == null) 0 else id }
         override fun shake(amplitude: Float, duration: Float) {
-            shakeAmount = amplitude.coerceIn(0f, 64f)
+            shakeAmplitude = amplitude.coerceIn(0f, 64f)
             shakeLeft = duration.coerceIn(0f, 10f)
         }
         override fun setTimeScale(scale: Float) { timeScale = scale.coerceIn(0f, 8f) }
