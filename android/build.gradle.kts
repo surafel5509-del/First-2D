@@ -54,6 +54,9 @@ android {
     }
     sourceSets {
         getByName("main") {
+            // AGP always needs a main manifest. It launches the Studio, which is what the editor
+            // flavor builds; the game flavor replaces it wholesale with the staged manifest.
+            manifest.srcFile("src/main/AndroidManifest.xml")
             jniLibs.srcDir(nativeOutput)
             // Launcher icons and the themes both manifests name live here, so no flavor repeats
             // them. app_name deliberately does not: each flavor supplies exactly one.
