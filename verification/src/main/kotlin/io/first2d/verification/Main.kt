@@ -14,6 +14,7 @@ fun main(args: Array<String>) {
     gameChecks()
     stagingContractChecks(sampleRoot())
     ciStageChecks(sampleRoot())
+    androidResourceChecks(sampleRoot().parentFile.parentFile)
     undoBudgetChecks()
     particlePreviewChecks()
     mixerChecks()

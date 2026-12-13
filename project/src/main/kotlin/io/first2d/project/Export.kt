@@ -133,6 +133,8 @@ $permissions    <application
 """
         val file = destination.resolve("AndroidManifest.xml")
         atomicWrite(file, text.toByteArray())
+        // The manifest names @string/app_name, so the stage must always carry it. Reading it back
+        // in the staging suite is what keeps this honest.
         val name = destination.resolve("res/values/strings.xml")
         name.parentFile.mkdirs()
         atomicWrite(name, "<resources>\n    <string name=\"app_name\">${escape(settings.appName)}</string>\n</resources>\n".toByteArray())

@@ -182,3 +182,48 @@ fun ciStageChecks(sample: File) = suite("ci staging") {
         check(io.first2d.project.Ci.run(arrayOf("stage", sample.path, work.resolve("cli").path)) == 0)
     } finally { work.deleteRecursively() }
 }
+
+/**
+ * Android resource ownership. The first real APK build failed on a duplicate `app_name`, then would
+ * have failed on a missing launcher icon: this pins the layout that makes AGP's merge work.
+ */
+fun androidResourceChecks(root: File) = suite("android resources") {
+    val android = root.resolve("android")
+    check(android.isDirectory) { "No android module at ${android.path}" }
+    fun read(path: String): String {
+        val file = android.resolve(path)
+        check(file.isFile) { "Missing $path" }
+        return file.readText()
+    }
+    // Launcher icons are required by both manifests; one density is enough to prove the tree exists.
+    val icons = android.resolve("src/editor/res").listFiles()?.filter { it.name.startsWith("mipmap") }?.toList().orEmpty()
+    check(icons.isNotEmpty()) { "No mipmap directories for the launcher icon" }
+    for (dir in icons) {
+        check(File(dir, "ic_launcher.png").isFile) { "${dir.name} has no ic_launcher.png" }
+    }
+    for (manifest in listOf("src/editor/AndroidManifest.xml", "src/game/AndroidManifest.xml")) {
+        check("@mipmap/ic_launcher" in read(manifest)) { "$manifest does not use the launcher icon" }
+    }
+    // Every theme a manifest names must be defined, or the resource link step fails.
+    val styles = read("src/main/res/values/styles.xml")
+    for (manifest in listOf("src/editor/AndroidManifest.xml", "src/game/AndroidManifest.xml")) {
+        val theme = Regex("@style/(\\w+)").find(read(manifest))?.groupValues?.get(1)
+            ?: error("$manifest names no theme")
+        check("name=\"$theme\"" in styles) { "Theme $theme is not defined in styles.xml" }
+    }
+    // app_name may exist in exactly one place per flavor: the editor's own res, and the stage's.
+    check(!File(android, "src/game/res/values/strings.xml").exists()) {
+        "The game flavor must not ship its own strings.xml; it duplicates the staged one"
+    }
+    check(read("src/editor/res/values/strings.xml").contains("First2D Studio"))
+    // The activity each manifest launches must exist in that flavor's sources.
+    check("io.first2d.android.GameActivity" in read("src/game/AndroidManifest.xml"))
+    check(File(android, "src/game/kotlin/io/first2d/android/GameActivity.kt").isFile)
+    check(File(android, "src/editor/kotlin/io/first2d/android/StudioActivity.kt").isFile)
+    // The module must require a stage for game builds rather than falling back to the sample.
+    val gradle = read("build.gradle.kts")
+    check("GradleException" in gradle && "first2dStage" in gradle) { "No stage requirement" }
+    check("samples/CloudHop" !in gradle.substringAfter("getByName(\"game\")")) {
+        "The game flavor must not reference the starter sample"
+    }
+}

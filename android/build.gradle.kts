@@ -54,12 +54,15 @@ android {
     }
     sourceSets {
         getByName("main").jniLibs.srcDir(nativeOutput)
+        // Values, themes and launcher icons live in src/main/res so neither flavor has to provide
+        // them; the game flavor adds only the project's own staged values and manifest.
+        res.srcDirs("src/main/res", "src/editor/res")
         getByName("editor").assets.srcDir(starter)
         getByName("game") {
             assets.srcDir(stage?.resolve("data") ?: gameStage.resolve("data"))
-            // The flavor's own res always ships: it carries the launcher icons, and resources from
-            // several res roots are merged by AGP, so a staged values/strings.xml still wins.
-            res.srcDir("src/game/res")
+            // The staged res carries the project's app name. A second values/strings.xml in the
+            // flavor duplicates it and AGP fails the merge, so the flavor contributes only the
+            // launcher icons from main and the theme it needs; values come from the stage alone.
             if (stage != null) {
                 manifest.srcFile(stage.resolve("AndroidManifest.xml"))
                 res.srcDir(stage.resolve("res"))
@@ -68,8 +71,7 @@ android {
     }
     // Audio is streamed by the platform player, so it must stay uncompressed inside the archive.
     androidResources { noCompress += listOf("ogg", "wav") }
-    // Launcher icons live in the editor flavor's res tree; both flavors need them.
-    sourceSets.getByName("main").res.srcDir("src/editor/res")
+
     // LuaJ includes optional JSE-only APIs. Only its core VM is referenced by First2D.
     buildTypes { release { isMinifyEnabled = false } }
 }

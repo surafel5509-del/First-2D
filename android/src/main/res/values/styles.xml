@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Framework theme only: the Studio draws its own interface with GL ES. -->
+    <!-- Both flavors are full-screen GL surfaces; each names the theme its manifest expects. -->
     <style name="StudioTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#101219</item>
         <item name="android:statusBarColor">#0c0e14</item>
         <item name="android:navigationBarColor">#0c0e14</item>
         <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="GameTheme" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">#000000</item>
     </style>
 </resources>
