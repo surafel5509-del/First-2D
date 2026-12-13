@@ -18,6 +18,7 @@ internal class StudioHarness(val width: Int = 800, val height: Int = 360) : Stud
         task()
     })
     override fun input(title: String, initial: String, numeric: Boolean, accept: (String) -> Unit) = accept(response)
+    override fun editCode(title: String, initial: String, accept: (String) -> Unit) = accept(response)
     override val audio = TestAudio()
     override fun pickSound(complete: (Result<ImportedSound>?) -> Unit) {
         complete(Result.success(ImportedSound(SoundAsset("Track"), byteArrayOf(1, 2, 3))))

@@ -54,11 +54,13 @@ data class Scene(
     val id: String = UUID.randomUUID().toString(),
     val ambientLight: Float = 1f,
     val lights: List<PointLight> = emptyList(),
+    val luaScript: String = "",
 ) {
     init {
         require(name.isNotBlank())
         require(signals.size <= 128) { "Up to 128 signals per level." }
         require(ambientLight in 0f..1f && lights.size <= 256) { "Invalid scene lighting settings." }
+        require(luaScript.length <= 65_536) { "Lua script exceeds 64 KiB." }
         require(tiles.fits(world.bounds)) { "Terrain is outside the world." }
         require(script.distinctBy { it.event to it.condition }.size == script.size) { "Ambiguous script connection" }
         require(objects.map { it.id }.toSet().size == objects.size) { "Duplicate object ID" }

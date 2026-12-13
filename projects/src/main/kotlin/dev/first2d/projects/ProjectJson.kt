@@ -53,6 +53,7 @@ object ProjectJson {
                 put("width", world.width); put("height", world.height); put("follow", world.follow)
                 put("speed", world.speed); put("jump", world.jump); put("gravity", world.gravity); put("topDown", world.topDown)
             })
+            if (scene.luaScript.isNotEmpty()) put("lua", scene.luaScript)
             if (scene.tiles.count > 0) put("terrain", TerrainJson.encode(scene.tiles))
             if (scene.signals.isNotEmpty()) put("signals", scene.signals.array { link ->
                 put("event", link.event.name); put("condition", link.condition.name); put("command", link.command.name)
@@ -87,6 +88,7 @@ object ProjectJson {
             scenes = objects("scenes") {
                 Scene(id = getString("id"), name = getString("name"), backdrop = Backdrop.valueOf(getString("backdrop")),
                     ambientLight = optDouble("ambient", 1.0).toFloat(),
+                    luaScript = optString("lua", ""),
                     lights = if (!has("lights")) emptyList() else objects("lights") {
                         PointLight(getDouble("x").toFloat(), getDouble("y").toFloat(), getDouble("radius").toFloat(),
                             getInt("color"), getDouble("intensity").toFloat())

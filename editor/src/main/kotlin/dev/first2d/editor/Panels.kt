@@ -5,6 +5,7 @@ import dev.first2d.editor.scene.normalize
 import dev.first2d.engine.core.Box
 import dev.first2d.engine.render.*
 import dev.first2d.engine.scene.*
+import dev.first2d.engine.script.LuaScriptRuntime
 import dev.first2d.projects.spritePath
 import dev.first2d.runtime.*
 import kotlin.math.roundToInt
@@ -14,6 +15,32 @@ internal fun Workspace.hierarchyPanel(ui: Ui, area: Box) = with(ui) {
     s.line(area.right - 1, area.y, area.right - 1, area.bottom, Theme.border)
     val heading = area.y + 24f
     s.text("Hierarchy", area.x + 16f, heading, 17f, Theme.text, Weight.MEDIUM)
+    val scriptTool = Box(area.right - 86f, area.y + 4f, 38f, 38f)
+    val searchTool = Box(area.right - 44f, area.y + 4f, 38f, 38f)
+    tool(scriptTool, "workflow", "Lua script", selected = session.scene.luaScript.isNotEmpty(),
+        color = if (session.scene.luaScript.isEmpty()) Theme.muted else Theme.accent, size = 18f) {
+        val starter = """-- Runs when this scene starts, then once per fixed simulation step.
+            |function on_start()
+            |    game.log("Scene ready")
+            |end
+            |
+            |function on_update(dt)
+            |    -- Use game.position(id), game.move(id, dx, dy),
+            |    -- game.set_position(id, x, y), game.set_visible(id, bool),
+            |    -- game.message(text), and game.log(text).
+            |end""".trimMargin()
+        studio.host.editCode("Scene Lua script", session.scene.luaScript.ifEmpty { starter }) { source ->
+            try {
+                LuaScriptRuntime.validate(source)
+                session.luaScript(source.trim())
+            } catch (failure: Throwable) {
+                studio.inform("Lua script not saved: ${failure.message ?: "syntax or size error"}")
+            }
+        }
+    }
+    tool(searchTool, "search", "Filter hierarchy", selected = hierarchyFilter.isNotEmpty(), size = 17f) {
+        studio.host.input("Filter objects", hierarchyFilter) { hierarchyFilter = it.trim() }
+    }
     val scene = session.scene
     val picker = Box(area.x + 9f, area.y + 48f, area.w - 18f, 42f)
     s.rect(picker, Theme.elevated, 8f)
@@ -34,7 +61,10 @@ internal fun Workspace.hierarchyPanel(ui: Ui, area: Box) = with(ui) {
     val top = picker.bottom + 6f
     val list = Box(area.x, top, area.w, footer.y - top)
     val row = if (compact) 38f else 42f
-    val layers = scene.drawOrder().asReversed().groupBy { it.layer }
+    val filtered = scene.drawOrder().asReversed().filter { obj ->
+        hierarchyFilter.isBlank() || obj.name.contains(hierarchyFilter, true) || obj.layer.title.contains(hierarchyFilter, true) || obj.role.name.contains(hierarchyFilter, true)
+    }
+    val layers = filtered.groupBy { it.layer }
     val rows = layers.filterKeys { it !in folders }.values.sumOf { it.size }
     if (layers.isEmpty()) s.text("No objects", list.cx, list.y + 32f, 15f, Theme.muted, align = Align.CENTER)
     scrollable(list, hierarchyScroll, layers.size * 36f + rows * row + 6f) { origin ->

@@ -13,6 +13,7 @@ interface StudioHost {
     fun redraw(delayMillis: Long = 0)
     fun <T> disk(task: () -> T, complete: (Result<T>) -> Unit)
     fun input(title: String, initial: String, numeric: Boolean = false, accept: (String) -> Unit)
+    fun editCode(title: String, initial: String, accept: (String) -> Unit)
     fun pickImage(complete: (Result<ImportedImage>?) -> Unit)
     /** Hosts run the provided read/write operations on the same serial queue as disk(). */
     fun saveBackup(name: String, write: (OutputStream) -> Unit, complete: (Result<String>?) -> Unit)

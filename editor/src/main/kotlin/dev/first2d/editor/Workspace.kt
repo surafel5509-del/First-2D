@@ -37,6 +37,7 @@ internal class Workspace(val studio: Studio, initial: Project) {
     var importing = false
     val folders = mutableSetOf<Layer>()
     val hierarchyScroll = Scroll()
+    var hierarchyFilter = ""
     val inspectorScroll = Scroll()
     val sheetScroll = Scroll()
     var sheet: Sheet? = null

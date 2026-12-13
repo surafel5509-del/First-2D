@@ -6,6 +6,7 @@ import dev.first2d.engine.audio.Cue
 import dev.first2d.engine.render.Weight
 import dev.first2d.engine.scene.Role
 import dev.first2d.engine.script.signalError
+import dev.first2d.engine.script.LuaScriptRuntime
 import dev.first2d.projects.*
 import java.io.File
 import java.io.InputStream
@@ -37,6 +38,8 @@ fun validateGame(project: Project): GameConfig {
         require(player != null) { "${scene.name}: add one visible Player." }
         require(player.transform.width <= scene.world.bounds.w && player.transform.height <= scene.world.bounds.h) { "${scene.name}: Player is too large." }
         scene.signalError(project.scenes)?.let { throw IllegalArgumentException("${scene.name}: $it") }
+        try { LuaScriptRuntime.validate(scene.luaScript) }
+        catch (error: Throwable) { throw IllegalArgumentException("${scene.name}: Lua script: ${error.message ?: "invalid script"}") }
         require(scene.tiles.keys.all { project.spritePath(it) != null }) { "${scene.name}: missing tile." }
         require(scene.objects.all { project.spritePath(it.sprite.key) != null }) { "${scene.name}: missing sprite." }
     }

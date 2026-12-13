@@ -77,6 +77,27 @@ class MainActivity : CanvasActivity(), StudioHost {
         dialog.show()
     }
 
+    override fun editCode(title: String, initial: String, accept: (String) -> Unit) {
+        val padding = (20 * resources.displayMetrics.density).toInt()
+        val editor = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            typeface = android.graphics.Typeface.MONOSPACE
+            gravity = Gravity.TOP or Gravity.START
+            minLines = 14; maxLines = 26
+            filters = arrayOf(InputFilter.LengthFilter(65_536))
+            setText(initial)
+            setSelection(text.length)
+            setPadding(padding, padding, padding, padding)
+        }
+        val scroll = android.widget.ScrollView(this).apply { addView(editor) }
+        AlertDialog.Builder(this).setTitle(title).setView(scroll)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton("Save script") { _, _ -> accept(editor.text.toString()); redraw() }
+            .show()
+        editor.requestFocus()
+    }
+
     private var backupResult: ((android.net.Uri?) -> Unit)? = null
 
     @Suppress("DEPRECATION")

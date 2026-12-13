@@ -34,6 +34,10 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
         private set
     private lateinit var logic: VisualScript
     private lateinit var graph: SignalGraph
+    private var luaScript: LuaScriptRuntime? = null
+    private val scriptTransforms = mutableMapOf<String, Transform>()
+    private val scriptLogs = ArrayDeque<String>()
+    val luaLog: List<String> get() = scriptLogs.toList()
     private val inactive = mutableSetOf<String>()
     private val walls = mutableListOf<Box>()
     private var targets = emptyMap<String, GameObject>()
@@ -71,6 +75,7 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
         graph = SignalGraph(scene)
         objects = scene.drawOrder().filter { it.visible || it.role.switchable }
         targets = objects.associateBy { it.id }
+        scriptTransforms.clear(); scriptLogs.clear(); luaScript = null
         inactive.clear()
         for (obj in objects) if (!obj.visible) inactive += obj.id
         refreshWalls()
@@ -94,6 +99,37 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
             walls,
             objects.filter { it.role == Role.SOLID && it.moves }) else null
         status = if (error == null) Status.RUNNING else Status.ERROR
+        if (status == Status.RUNNING && scene.luaScript.isNotBlank()) {
+            try {
+                luaScript = LuaScriptRuntime(scene.luaScript, object : LuaGameApi {
+                    override fun position(id: String) = targets[id]?.transform?.let { scriptTransforms[id] ?: it }
+                        ?.let { Point(it.x, it.y) }
+                    override fun setPosition(id: String, x: Float, y: Float): Boolean {
+                        val obj = targets[id] ?: return false
+                        if (obj.role == Role.PLAYER || x !in 0f..scene.world.bounds.w || y !in 0f..scene.world.bounds.h) return false
+                        scriptTransforms[id] = (scriptTransforms[id] ?: obj.transform).copy(x = x, y = y)
+                        return true
+                    }
+                    override fun setVisible(id: String, visible: Boolean): Boolean {
+                        val obj = targets[id] ?: return false
+                        if (obj.role == Role.PLAYER) return false
+                        if (visible) inactive.remove(id) else inactive.add(id)
+                        if (obj.role == Role.BLOCK) refreshWalls()
+                        return true
+                    }
+                    override fun message(text: String) = this@Game.message(text)
+                    override fun log(text: String) {
+                        if (scriptLogs.size == 64) scriptLogs.removeFirst()
+                        scriptLogs.addLast(text)
+                    }
+                })
+                val result = luaScript!!.start()
+                if (!result.success) { error = "Lua on_start: ${result.error}"; status = Status.ERROR; body = null }
+            } catch (failure: Throwable) {
+                error = "Lua compile: ${failure.message?.lineSequence()?.firstOrNull()?.take(180) ?: "invalid script"}"
+                status = Status.ERROR; body = null
+            }
+        }
     }
 
     fun restart() {
@@ -118,6 +154,7 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
     fun displayed(obj: GameObject): GameObject? = when {
         obj.id in collected || obj.id in inactive -> null
         obj.role == Role.PLAYER -> obj.copy(transform = (body?.transform ?: obj.transform).copy(rotation = obj.pose(seconds).rotation))
+        obj.id in scriptTransforms -> obj.copy(transform = scriptTransforms.getValue(obj.id), visible = true)
         obj.moves || obj.components.spin != 0 || !obj.visible -> obj.copy(transform = obj.pose(seconds), visible = true)
         else -> obj
     }
@@ -134,6 +171,11 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
         if (status != Status.RUNNING) return
         ticks++
         val player = body ?: return
+        val script = luaScript?.update(dt)
+        if (script != null && !script.success) {
+            error = "Lua on_update: ${script.error}"
+            status = Status.ERROR; input.clear(); return
+        }
         val left = if (input.held(Button.LEFT)) resolve(Trigger.LEFT) else null
         val right = if (input.held(Button.RIGHT)) resolve(Trigger.RIGHT) else null
         val press = if (input.takeJump()) resolve(Trigger.JUMP) else null
