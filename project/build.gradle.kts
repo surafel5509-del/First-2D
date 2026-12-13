@@ -15,9 +15,12 @@ tasks.register<JavaExec>("stageCi") {
     description = "Expand a portable .f2d project into the layout android/ reads."
     mainClass.set("io.first2d.project.Ci")
     classpath = sourceSets["main"].runtimeClasspath
+    // Without this, a relative -Parchive resolves against this module's directory and every
+    // invocation from the repository root fails with "No project at samples/CloudHop".
+    workingDir(rootProject.projectDir)
     val archive = providers.gradleProperty("archive")
     val stageDir = providers.gradleProperty("stageDir")
     doFirst {
-        args = listOf("stage", archive.get(), stageDir.get())
+        args = listOf("stage", rootProject.file(archive.get()).absolutePath, rootProject.file(stageDir.get()).absolutePath)
     }
 }
