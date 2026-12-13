@@ -109,6 +109,12 @@ object ScriptHints {
         var openRow = 0
         var inLongString = false
 
+        // A function the file defines itself is not an unknown global, so definitions are collected
+        // before any call is judged, in either direction (a call may precede its definition).
+        val defined = Regex("""function\s+([A-Za-z_][A-Za-z0-9_]*)""")
+            .findAll(text).map { it.groupValues[1] }.toMutableSet()
+        defined.addAll(Regex("""local\s+([A-Za-z_][A-Za-z0-9_]*)\s*=""").findAll(text).map { it.groupValues[1] })
+
         for ((index, raw) in lines.withIndex()) {
             val line = strip(raw, inLongString).also { inLongString = endsOpen(it, inLongString) }
             val words = line.split(Regex("[^A-Za-z_][^A-Za-z_0-9]*|\\s+")).filter { it.isNotEmpty() }
@@ -133,7 +139,7 @@ object ScriptHints {
                     depth = 0
                 }
             }
-            reportUnknownCalls(line, index, problems)
+            reportUnknownCalls(line, index, defined, problems)
         }
         if (depth > 0) {
             problems.add(Diagnostic(openRow, 0, "missing 'end' (block opened here, never closed)", true))
@@ -157,11 +163,16 @@ object ScriptHints {
      * Reports `name(` where [name] is a global call that this engine does not bind. A local
      * function, a method call (`a:b()`) and a table access (`t.f()`) are all left alone.
      */
-    private fun reportUnknownCalls(line: String, row: Int, into: MutableList<Diagnostic>) {
+    private fun reportUnknownCalls(
+        line: String,
+        row: Int,
+        defined: Set<String>,
+        into: MutableList<Diagnostic>,
+    ) {
         val call = Regex("(^|[^A-Za-z0-9_.:])([A-Za-z_][A-Za-z0-9_]*)\\s*\\(")
         for (match in call.findAll(line)) {
             val name = match.groupValues[2]
-            if (name in LUA_KEYWORDS || name in byName || name == "function") continue
+            if (name in LUA_KEYWORDS || name in byName || name in defined) continue
             into.add(Diagnostic(row, match.range.first + match.groupValues[1].length,
                 "'$name' is not an engine call; see the reference for the available functions", false))
         }

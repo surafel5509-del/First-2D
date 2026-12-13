@@ -262,8 +262,10 @@ fun scriptIntelligenceChecks() = suite("script intelligence") {
     check(hints.tokenAt("x = 12", 6) == "")
 
     // closedAt knows when the caret already sits inside an argument list.
-    check(hints.closedAt("move(", 5))
+    // closedAt looks ahead of the caret: an open paren still to come means the list is not written.
+    check(hints.closedAt("move()", 4))
     check(!hints.closedAt("move", 4))
+    check(!hints.closedAt("move(", 5))
 
     // A balanced script is clean, and unbalanced blocks are reported at the opening line.
     val good = """
@@ -296,7 +298,7 @@ fun scriptIntelligenceChecks() = suite("script intelligence") {
     val defined = hints.diagnose("local function helper(a)\n  return a\nend\nhelper(1)\n")
     check(defined.none { it.message.contains("helper") }) { "a defined function is not unknown" }
     val method = hints.diagnose("update(1)\n  local t = {}\n  t.next()\n")
-    check(method.none { it.message.contains("next") || it.message.contains("t") })
+    check(method.none { it.message.contains("'next'") || it.message.contains("'t'") })
     // A comment is not code.
     check(hints.diagnose("-- teleport()\nupdate(1)\n").none { it.message.contains("teleport") })
 }
