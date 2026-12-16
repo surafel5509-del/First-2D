@@ -153,7 +153,7 @@ class EngineUpgradeTest {
     fun expandedLuaApiTimersVarsParticlesSoundAndRaycastInGame() {
         val scene = Scene(
             name = "Script Lab",
-            world = World(960, 540, follow = false, speed = 200, jump = 500, gravity = 0, topDown = true),
+            world = World(960, 540, follow = false, speed = 200, jump = 500, gravity = 1600, topDown = true),
             objects = listOf(
                 GameObject("Hero", Transform(100f, 200f, 40f, 40f), Sprite("pilot"), Role.PLAYER),
                 GameObject("Wall", Transform(300f, 200f, 40f, 100f), Sprite("brick"), Role.BLOCK),
