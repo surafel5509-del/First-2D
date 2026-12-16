@@ -221,6 +221,7 @@ data class BuildingInstance(
     val upgradeFinishAtMs: Long = 0L,
     val lastCollectMs: Long = 0L,
     val storedResource: Long = 0L,
+    val isInitialBuild: Boolean = false,
 ) {
     fun isUpgrading(nowMs: Long): Boolean = upgradeFinishAtMs > nowMs
     fun remainingSeconds(nowMs: Long): Int = max(0, ((upgradeFinishAtMs - nowMs + 999L) / 1000L).toInt())

@@ -105,6 +105,7 @@ object SaveSystem {
                     put("upgradeFinishAtMs", b.upgradeFinishAtMs)
                     put("lastCollectMs", b.lastCollectMs)
                     put("storedResource", b.storedResource)
+                    if (b.isInitialBuild) put("isInitialBuild", true)
                 })
             }
         })
@@ -181,6 +182,7 @@ object SaveSystem {
                 upgradeFinishAtMs = b.optLong("upgradeFinishAtMs", 0L),
                 lastCollectMs = b.optLong("lastCollectMs", 0L),
                 storedResource = b.optLong("storedResource", 0L).coerceAtLeast(0L),
+                isInitialBuild = b.optBoolean("isInitialBuild", false),
             )
         }
         val oArr = o.optJSONArray("obstacles")

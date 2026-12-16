@@ -132,6 +132,7 @@ object BuildingSystem {
             gridY = gy,
             upgradeFinishAtMs = if (buildMs > 0L) nowMs + buildMs else 0L,
             lastCollectMs = nowMs,
+            isInitialBuild = buildMs > 0L,
         )
         var next = paid.copy(buildings = paid.buildings + placed)
         if (type == BuildingType.WALL) {
@@ -191,11 +192,11 @@ object BuildingSystem {
         var count = 0
         val updated = state.buildings.map { b ->
             if (b.upgradeFinishAtMs in 1..nowMs) {
-                val nextLv = (b.level + 1).coerceAtMost(b.type.maxLevel)
-                completed += "${b.type.title} reached Lv.$nextLv!"
+                val nextLv = if (b.isInitialBuild) b.level else (b.level + 1).coerceAtMost(b.type.maxLevel)
+                completed += if (b.isInitialBuild) "${b.type.title} construction complete!" else "${b.type.title} reached Lv.$nextLv!"
                 xpGain += 24 + nextLv * 14
                 count++
-                b.copy(level = nextLv, upgradeFinishAtMs = 0L, lastCollectMs = nowMs)
+                b.copy(level = nextLv, upgradeFinishAtMs = 0L, lastCollectMs = nowMs, isInitialBuild = false)
             } else b
         }
         if (count == 0) return state to emptyList()
@@ -215,7 +216,8 @@ object BuildingSystem {
         val cost = Economy.gemRushCost(target.remainingSeconds(nowMs))
         val paid = Economy.spend(state, ResourceType.GEMS, cost)
             ?: return ActionResult.Fail("Need $cost Gems.")
-        val finished = target.copy(level = (target.level + 1).coerceAtMost(target.type.maxLevel), upgradeFinishAtMs = 0L, lastCollectMs = nowMs)
+        val nextLv = if (target.isInitialBuild) target.level else (target.level + 1).coerceAtMost(target.type.maxLevel)
+        val finished = target.copy(level = nextLv, upgradeFinishAtMs = 0L, lastCollectMs = nowMs, isInitialBuild = false)
         var next = paid.copy(
             buildings = paid.buildings.map { if (it.id == target.id) finished else it },
             stats = paid.stats.copy(buildingsUpgraded = paid.stats.buildingsUpgraded + 1),
@@ -233,7 +235,8 @@ object BuildingSystem {
         val shaveMs = Economy.tokenRushSeconds() * 1000L
         val nextFinish = target.upgradeFinishAtMs - shaveMs
         val updated = if (nextFinish <= nowMs) {
-            target.copy(level = (target.level + 1).coerceAtMost(target.type.maxLevel), upgradeFinishAtMs = 0L, lastCollectMs = nowMs)
+            val nextLv = if (target.isInitialBuild) target.level else (target.level + 1).coerceAtMost(target.type.maxLevel)
+            target.copy(level = nextLv, upgradeFinishAtMs = 0L, lastCollectMs = nowMs, isInitialBuild = false)
         } else {
             target.copy(upgradeFinishAtMs = nextFinish)
         }

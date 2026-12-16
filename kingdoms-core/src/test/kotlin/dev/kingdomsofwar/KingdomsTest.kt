@@ -310,9 +310,20 @@ class KingdomsTest {
         val raw = file.readText()
         val tampered = raw.replace("\\\"gold\\\":4500", "\\\"gold\\\":99999999")
         assertNotEquals(raw, tampered, "Expected tamper replace to mutate gold balance")
+        assertFalse(SaveSystem.decode(tampered).integrityOk, "Tampered save must fail SHA-256 checksum")
+
+        // Write tampered primary file with no backup — loader must reject it safely
         file.writeText(tampered)
-        val badLoad = SaveSystem.loadFromFile(file, 50_000L)
-        assertFalse(badLoad.integrityOk, "Tampered save must fail SHA-256 checksum")
+        val rejected = SaveSystem.loadFromFile(file, 50_000L)
+        assertNotEquals(99999999L, rejected.state.wallet.gold, "Loader must never accept tampered balance")
+
+        // Save valid state twice so .bak exists, then corrupt primary file and confirm backup recovery
+        assertTrue(SaveSystem.saveToFile(file, state))
+        assertTrue(SaveSystem.saveToFile(file, state.copy(playerName = "SirLatest")))
+        file.writeText("{corrupted-json")
+        val recovered = SaveSystem.loadFromFile(file, 50_000L)
+        assertTrue(recovered.fromBackup, "Corrupted save must recover from backup")
+        assertEquals("SirTest", recovered.state.playerName)
         dir.deleteRecursively()
     }
 
