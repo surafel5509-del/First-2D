@@ -27,15 +27,17 @@ data class ParticleConfig(
 )
 
 /** A small fixed pool per simulation. Drawing is read-only; pausing freezes both birth and movement. */
-class Particles {
+class Particles(maxParticles: Int = DEFAULT_POOL_SIZE) {
     class Speck {
         var x = 0f; var y = 0f; var vx = 0f; var vy = 0f; var gy = 0f
         var size = 0f; var life = 0f; var remaining = 0f; var rgb = 0
     }
-    private val pool = Array(512) { Speck() }
+    private val pool = Array(maxParticles.coerceIn(16, 4096)) { Speck() }
     private var random = Random(12L)
     var count = 0
         private set
+
+    companion object { const val DEFAULT_POOL_SIZE = 384 }
 
     fun clear() { count = 0; random = Random(12L) }
     fun advance(dt: Float) {

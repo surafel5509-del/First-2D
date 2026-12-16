@@ -32,21 +32,8 @@ jobs:
           python3 - <<'PY'
           import glob, os, re, zipfile, xml.etree.ElementTree as ET
           summary = ['## Gradle diagnostics']
-          if os.path.exists('/tmp/gradle-test.log'):
-              lines = open('/tmp/gradle-test.log', errors='replace').read().splitlines()
-              errs = [l.strip() for l in lines if l.startswith('e: ') or 'FAILURE:' in l or 'Compilation error' in l or 'FAILED' in l]
-              # Include the lines right after 'What went wrong:'
-              for i, l in enumerate(lines):
-                  if 'What went wrong:' in l:
-                      errs.extend(x.strip() for x in lines[i:i+6] if x.strip())
-              # Print the exact Kotlin compiler errors first, capped at 9 so GitHub keeps them all!
-              kotlin_errs = [l for l in errs if l.startswith('e: ')]
-              other_errs = [l for l in errs if not l.startswith('e: ')]
-              chosen = (kotlin_errs + other_errs)[:9]
-              for l in chosen:
-                  summary.append('- ' + l[:600])
-                  print('::error::' + l.replace('\n', ' ')[:500])
           reports = glob.glob('**/build/test-results/**/*.xml', recursive=True)
+          xml_errs = []
           for path in reports:
               try:
                   root = ET.parse(path).getroot()
@@ -57,8 +44,21 @@ jobs:
                   if failure is not None:
                       detail = (failure.get('message') or failure.text or '').strip()
                       msg = f"{case.get('classname')}.{case.get('name')} ({path}): {detail[:500]}"
-                      summary.append('- **' + msg + '**')
-                      print('::error::' + msg.replace('\n', ' '))
+                      xml_errs.append(msg)
+          for msg in xml_errs[:9]:
+              summary.append('- **' + msg + '**')
+              print('::error::' + msg.replace('\n', ' '))
+          if os.path.exists('/tmp/gradle-test.log') and len(xml_errs) < 9:
+              lines = open('/tmp/gradle-test.log', errors='replace').read().splitlines()
+              errs = [l.strip() for l in lines if l.startswith('e: ') or 'FAILURE:' in l or 'Compilation error' in l or 'FAILED' in l]
+              for i, l in enumerate(lines):
+                  if 'What went wrong:' in l:
+                      errs.extend(x.strip() for x in lines[i:i+6] if x.strip())
+              kotlin_errs = [l for l in errs if l.startswith('e: ')]
+              other_errs = [l for l in errs if not l.startswith('e: ')]
+              for l in (kotlin_errs + other_errs)[:max(0, 9 - len(xml_errs))]:
+                  summary.append('- ' + l[:600])
+                  print('::error::' + l.replace('\n', ' ')[:500])
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
               f.write('\n'.join(summary) + '\n')
           PY
