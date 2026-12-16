@@ -54,6 +54,13 @@ internal class AndroidSurface(private val context: Context) : Surface {
         canvas.drawRoundRect(box.x, box.y, box.right, box.bottom, radius, radius, shape)
     }
 
+    override fun oval(box: Box, color: Int, stroke: Float) {
+        shape.style = if (stroke > 0) Paint.Style.STROKE else Paint.Style.FILL
+        shape.strokeWidth = stroke
+        shape.color = color
+        canvas.drawOval(box.x, box.y, box.right, box.bottom, shape)
+    }
+
     override fun line(x1: Float, y1: Float, x2: Float, y2: Float, color: Int, stroke: Float) {
         shape.strokeWidth = stroke
         shape.color = color

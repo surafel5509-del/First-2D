@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "First2D"
-include(":app", ":engine", ":projects", ":editor", ":runtime", ":platform", ":player", ":export")
+include(":app", ":engine", ":projects", ":editor", ":runtime", ":platform", ":player", ":export", ":kingdoms-core", ":kingdoms")

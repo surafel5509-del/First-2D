@@ -1,0 +1,182 @@
+{
+  "format": 2,
+  "id": "9eeb154e-c6c3-423c-8d56-c1f0a2a2f7d1",
+  "name": "Kingdoms of War",
+  "modified": 1765910000000,
+  "active": "b7ebf4f2-f01d-4f7a-a531-142967df1a9b",
+  "game": {
+    "title": "Kingdoms of War",
+    "package": "com.kingdomsofwar.game",
+    "orientation": "LANDSCAPE",
+    "icon": "flag"
+  },
+  "sounds": [],
+  "prefabs": [],
+  "images": [],
+  "scenes": [
+    {
+      "id": "b7ebf4f2-f01d-4f7a-a531-142967df1a9b",
+      "name": "Royal Courtyard",
+      "backdrop": "GROVE",
+      "ambient": 0.92,
+      "lights": [
+        {
+          "x": 960,
+          "y": 540,
+          "radius": 340,
+          "color": -19344,
+          "intensity": 0.55
+        },
+        {
+          "x": 640,
+          "y": 420,
+          "radius": 220,
+          "color": -11079681,
+          "intensity": 0.4
+        }
+      ],
+      "world": {
+        "width": 1920,
+        "height": 1080,
+        "follow": true,
+        "speed": 260,
+        "jump": 600,
+        "gravity": 1400,
+        "topDown": true
+      },
+      "lua": "-- Kingdoms of War First2D editable courtyard scene\nfunction on_start()\n    game.message(\"Welcome to the Royal Courtyard\")\nend\nfunction on_update(dt)\nend",
+      "script": [
+        {
+          "event": "LEFT",
+          "condition": "ALWAYS",
+          "action": "LEFT"
+        },
+        {
+          "event": "RIGHT",
+          "condition": "ALWAYS",
+          "action": "RIGHT"
+        },
+        {
+          "event": "JUMP",
+          "condition": "ALWAYS",
+          "action": "JUMP"
+        },
+        {
+          "event": "EXIT",
+          "condition": "ALWAYS",
+          "action": "NEXT"
+        }
+      ],
+      "objects": [
+        {
+          "id": "d31e5400-9419-4d17-a3ae-c2cd026eb64d",
+          "name": "Royal Commander",
+          "layer": "MAIN",
+          "visible": true,
+          "role": "PLAYER",
+          "sprite": {
+            "key": "pilot",
+            "opacity": 1.0
+          },
+          "transform": {
+            "x": 320,
+            "y": 540,
+            "width": 64,
+            "height": 64,
+            "rotation": 0
+          }
+        },
+        {
+          "id": "ae92e9d5-3cf6-413d-a9a6-71e5fbc82731",
+          "name": "Citadel Gate",
+          "layer": "MAIN",
+          "visible": true,
+          "role": "GOAL",
+          "sprite": {
+            "key": "flag",
+            "opacity": 1.0
+          },
+          "transform": {
+            "x": 1580,
+            "y": 540,
+            "width": 68,
+            "height": 86,
+            "rotation": 0
+          }
+        },
+        {
+          "id": "fb7098dd-2686-4175-beac-1dab16e865a2",
+          "name": "Gold Reserve",
+          "layer": "MAIN",
+          "visible": true,
+          "role": "PICKUP",
+          "sprite": {
+            "key": "gem",
+            "opacity": 1.0
+          },
+          "transform": {
+            "x": 960,
+            "y": 380,
+            "width": 36,
+            "height": 36,
+            "rotation": 0
+          }
+        },
+        {
+          "id": "3e2fc989-f8c5-403c-a4ba-c94f240e729b",
+          "name": "West Bastion",
+          "layer": "MAIN",
+          "visible": true,
+          "role": "BLOCK",
+          "sprite": {
+            "key": "brick",
+            "opacity": 1.0
+          },
+          "transform": {
+            "x": 760,
+            "y": 540,
+            "width": 72,
+            "height": 180,
+            "rotation": 0
+          }
+        },
+        {
+          "id": "d2041c13-df14-42d9-bc37-a0fbb0d33f46",
+          "name": "East Bastion",
+          "layer": "MAIN",
+          "visible": true,
+          "role": "BLOCK",
+          "sprite": {
+            "key": "brick",
+            "opacity": 1.0
+          },
+          "transform": {
+            "x": 1160,
+            "y": 540,
+            "width": 72,
+            "height": 180,
+            "rotation": 0
+          }
+        },
+        {
+          "id": "16e9afe8-9d81-4144-baef-3e754105baca",
+          "name": "Forest Grove",
+          "layer": "BACK",
+          "visible": true,
+          "role": "DECOR",
+          "sprite": {
+            "key": "bush",
+            "opacity": 1.0
+          },
+          "transform": {
+            "x": 520,
+            "y": 280,
+            "width": 110,
+            "height": 82,
+            "rotation": 0
+          }
+        }
+      ]
+    }
+  ]
+}

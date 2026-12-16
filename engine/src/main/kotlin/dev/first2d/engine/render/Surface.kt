@@ -19,6 +19,7 @@ interface Surface {
     fun clip(box: Box, radius: Float = 0f)
     fun rotate(degrees: Float, cx: Float, cy: Float)
     fun rect(box: Box, color: Int, radius: Float = 0f, stroke: Float = 0f)
+    fun oval(box: Box, color: Int, stroke: Float = 0f) = rect(box, color, minOf(box.w, box.h) / 2f, stroke)
     fun line(x1: Float, y1: Float, x2: Float, y2: Float, color: Int, stroke: Float = 1f)
     fun fade(box: Box, left: Int, right: Int)
     fun textWidth(text: String, size: Float, weight: Weight = Weight.NORMAL): Float

@@ -1,0 +1,8 @@
+<resources>
+    <style name="KingdomsTheme" parent="android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">#131A22</item>
+        <item name="android:colorAccent">#F5C242</item>
+        <item name="android:navigationBarColor">#131A22</item>
+        <item name="android:statusBarColor">#131A22</item>
+    </style>
+</resources>

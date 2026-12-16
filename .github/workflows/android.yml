@@ -23,7 +23,7 @@ jobs:
           test -x "$sdkmanager"
           "$sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
       - name: Run JVM tests
-        run: ./gradlew :engine:test :projects:test :editor:test :export:test --stacktrace
+        run: ./gradlew :engine:test :projects:test :editor:test :export:test :kingdoms-core:test --stacktrace
       - name: Report Gradle test failures
         if: failure()
         run: |
@@ -60,6 +60,34 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
           unzip -p "$apk" assets/player.bin | cmp - player/build/outputs/apk/release/player-release-unsigned.apk
+      - name: Assemble Kingdoms of War debug APK and release AAB
+        run: ./gradlew :kingdoms:assembleDebug :kingdoms:bundleRelease --stacktrace
+      - name: Verify Kingdoms of War debug APK signature
+        run: |
+          kow_apk=kingdoms/build/outputs/apk/debug/kingdoms-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$kow_apk"
+          ls -lh "$kow_apk" kingdoms/build/outputs/bundle/release/kingdoms-release.aab
+      - name: Upload Kingdoms of War APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KingdomsOfWar-debug-apk
+          path: kingdoms/build/outputs/apk/debug/kingdoms-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload Kingdoms of War release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: KingdomsOfWar-release-aab
+          path: kingdoms/build/outputs/bundle/release/kingdoms-release.aab
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload Kingdoms of War screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: KingdomsOfWar-screenshots
+          path: kingdoms-core/build/screenshots/
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload First2D editor APK
         uses: actions/upload-artifact@v4
         with:

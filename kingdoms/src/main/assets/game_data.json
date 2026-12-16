@@ -1,0 +1,2890 @@
+{
+  "version": 1,
+  "title": "Kingdoms of War",
+  "buildings": {
+    "GOLD_MINE": [
+      {
+        "level": 1,
+        "cost": 180,
+        "costResource": "ELIXIR",
+        "buildSeconds": 12,
+        "maxHp": 260,
+        "minTownHall": 1,
+        "productionPerHour": 260
+      },
+      {
+        "level": 2,
+        "cost": 292,
+        "costResource": "ELIXIR",
+        "buildSeconds": 27,
+        "maxHp": 333,
+        "minTownHall": 1,
+        "productionPerHour": 359
+      },
+      {
+        "level": 3,
+        "cost": 472,
+        "costResource": "ELIXIR",
+        "buildSeconds": 39,
+        "maxHp": 426,
+        "minTownHall": 2,
+        "productionPerHour": 495
+      },
+      {
+        "level": 4,
+        "cost": 765,
+        "costResource": "ELIXIR",
+        "buildSeconds": 58,
+        "maxHp": 545,
+        "minTownHall": 2,
+        "productionPerHour": 683
+      },
+      {
+        "level": 5,
+        "cost": 1240,
+        "costResource": "ELIXIR",
+        "buildSeconds": 86,
+        "maxHp": 698,
+        "minTownHall": 3,
+        "productionPerHour": 943
+      },
+      {
+        "level": 6,
+        "cost": 2008,
+        "costResource": "ELIXIR",
+        "buildSeconds": 128,
+        "maxHp": 893,
+        "minTownHall": 3,
+        "productionPerHour": 1301
+      },
+      {
+        "level": 7,
+        "cost": 3254,
+        "costResource": "ELIXIR",
+        "buildSeconds": 189,
+        "maxHp": 1143,
+        "minTownHall": 4,
+        "productionPerHour": 1796
+      },
+      {
+        "level": 8,
+        "cost": 5271,
+        "costResource": "ELIXIR",
+        "buildSeconds": 280,
+        "maxHp": 1464,
+        "minTownHall": 4,
+        "productionPerHour": 2478
+      },
+      {
+        "level": 9,
+        "cost": 8539,
+        "costResource": "ELIXIR",
+        "buildSeconds": 414,
+        "maxHp": 1873,
+        "minTownHall": 5,
+        "productionPerHour": 3420
+      },
+      {
+        "level": 10,
+        "cost": 13833,
+        "costResource": "ELIXIR",
+        "buildSeconds": 613,
+        "maxHp": 2398,
+        "minTownHall": 5,
+        "productionPerHour": 4719
+      }
+    ],
+    "GOLD_STORAGE": [
+      {
+        "level": 1,
+        "cost": 220,
+        "costResource": "ELIXIR",
+        "buildSeconds": 12,
+        "maxHp": 480,
+        "minTownHall": 1,
+        "storageCap": 3500
+      },
+      {
+        "level": 2,
+        "cost": 356,
+        "costResource": "ELIXIR",
+        "buildSeconds": 27,
+        "maxHp": 614,
+        "minTownHall": 1,
+        "storageCap": 5775
+      },
+      {
+        "level": 3,
+        "cost": 577,
+        "costResource": "ELIXIR",
+        "buildSeconds": 39,
+        "maxHp": 786,
+        "minTownHall": 2,
+        "storageCap": 9529
+      },
+      {
+        "level": 4,
+        "cost": 935,
+        "costResource": "ELIXIR",
+        "buildSeconds": 58,
+        "maxHp": 1007,
+        "minTownHall": 2,
+        "storageCap": 15722
+      },
+      {
+        "level": 5,
+        "cost": 1515,
+        "costResource": "ELIXIR",
+        "buildSeconds": 86,
+        "maxHp": 1288,
+        "minTownHall": 3,
+        "storageCap": 25942
+      },
+      {
+        "level": 6,
+        "cost": 2455,
+        "costResource": "ELIXIR",
+        "buildSeconds": 128,
+        "maxHp": 1649,
+        "minTownHall": 3,
+        "storageCap": 42804
+      },
+      {
+        "level": 7,
+        "cost": 3977,
+        "costResource": "ELIXIR",
+        "buildSeconds": 189,
+        "maxHp": 2111,
+        "minTownHall": 4,
+        "storageCap": 70627
+      },
+      {
+        "level": 8,
+        "cost": 6442,
+        "costResource": "ELIXIR",
+        "buildSeconds": 280,
+        "maxHp": 2702,
+        "minTownHall": 4,
+        "storageCap": 116535
+      },
+      {
+        "level": 9,
+        "cost": 10436,
+        "costResource": "ELIXIR",
+        "buildSeconds": 414,
+        "maxHp": 3459,
+        "minTownHall": 5,
+        "storageCap": 192282
+      },
+      {
+        "level": 10,
+        "cost": 16907,
+        "costResource": "ELIXIR",
+        "buildSeconds": 613,
+        "maxHp": 4427,
+        "minTownHall": 5,
+        "storageCap": 317266
+      }
+    ],
+    "ELIXIR_COLLECTOR": [
+      {
+        "level": 1,
+        "cost": 180,
+        "costResource": "GOLD",
+        "buildSeconds": 12,
+        "maxHp": 260,
+        "minTownHall": 1,
+        "productionPerHour": 260
+      },
+      {
+        "level": 2,
+        "cost": 292,
+        "costResource": "GOLD",
+        "buildSeconds": 27,
+        "maxHp": 333,
+        "minTownHall": 1,
+        "productionPerHour": 359
+      },
+      {
+        "level": 3,
+        "cost": 472,
+        "costResource": "GOLD",
+        "buildSeconds": 39,
+        "maxHp": 426,
+        "minTownHall": 2,
+        "productionPerHour": 495
+      },
+      {
+        "level": 4,
+        "cost": 765,
+        "costResource": "GOLD",
+        "buildSeconds": 58,
+        "maxHp": 545,
+        "minTownHall": 2,
+        "productionPerHour": 683
+      },
+      {
+        "level": 5,
+        "cost": 1240,
+        "costResource": "GOLD",
+        "buildSeconds": 86,
+        "maxHp": 698,
+        "minTownHall": 3,
+        "productionPerHour": 943
+      },
+      {
+        "level": 6,
+        "cost": 2008,
+        "costResource": "GOLD",
+        "buildSeconds": 128,
+        "maxHp": 893,
+        "minTownHall": 3,
+        "productionPerHour": 1301
+      },
+      {
+        "level": 7,
+        "cost": 3254,
+        "costResource": "GOLD",
+        "buildSeconds": 189,
+        "maxHp": 1143,
+        "minTownHall": 4,
+        "productionPerHour": 1796
+      },
+      {
+        "level": 8,
+        "cost": 5271,
+        "costResource": "GOLD",
+        "buildSeconds": 280,
+        "maxHp": 1464,
+        "minTownHall": 4,
+        "productionPerHour": 2478
+      },
+      {
+        "level": 9,
+        "cost": 8539,
+        "costResource": "GOLD",
+        "buildSeconds": 414,
+        "maxHp": 1873,
+        "minTownHall": 5,
+        "productionPerHour": 3420
+      },
+      {
+        "level": 10,
+        "cost": 13833,
+        "costResource": "GOLD",
+        "buildSeconds": 613,
+        "maxHp": 2398,
+        "minTownHall": 5,
+        "productionPerHour": 4719
+      }
+    ],
+    "ELIXIR_STORAGE": [
+      {
+        "level": 1,
+        "cost": 220,
+        "costResource": "GOLD",
+        "buildSeconds": 12,
+        "maxHp": 480,
+        "minTownHall": 1,
+        "storageCap": 3500
+      },
+      {
+        "level": 2,
+        "cost": 356,
+        "costResource": "GOLD",
+        "buildSeconds": 27,
+        "maxHp": 614,
+        "minTownHall": 1,
+        "storageCap": 5775
+      },
+      {
+        "level": 3,
+        "cost": 577,
+        "costResource": "GOLD",
+        "buildSeconds": 39,
+        "maxHp": 786,
+        "minTownHall": 2,
+        "storageCap": 9529
+      },
+      {
+        "level": 4,
+        "cost": 935,
+        "costResource": "GOLD",
+        "buildSeconds": 58,
+        "maxHp": 1007,
+        "minTownHall": 2,
+        "storageCap": 15722
+      },
+      {
+        "level": 5,
+        "cost": 1515,
+        "costResource": "GOLD",
+        "buildSeconds": 86,
+        "maxHp": 1288,
+        "minTownHall": 3,
+        "storageCap": 25942
+      },
+      {
+        "level": 6,
+        "cost": 2455,
+        "costResource": "GOLD",
+        "buildSeconds": 128,
+        "maxHp": 1649,
+        "minTownHall": 3,
+        "storageCap": 42804
+      },
+      {
+        "level": 7,
+        "cost": 3977,
+        "costResource": "GOLD",
+        "buildSeconds": 189,
+        "maxHp": 2111,
+        "minTownHall": 4,
+        "storageCap": 70627
+      },
+      {
+        "level": 8,
+        "cost": 6442,
+        "costResource": "GOLD",
+        "buildSeconds": 280,
+        "maxHp": 2702,
+        "minTownHall": 4,
+        "storageCap": 116535
+      },
+      {
+        "level": 9,
+        "cost": 10436,
+        "costResource": "GOLD",
+        "buildSeconds": 414,
+        "maxHp": 3459,
+        "minTownHall": 5,
+        "storageCap": 192282
+      },
+      {
+        "level": 10,
+        "cost": 16907,
+        "costResource": "GOLD",
+        "buildSeconds": 613,
+        "maxHp": 4427,
+        "minTownHall": 5,
+        "storageCap": 317266
+      }
+    ],
+    "DARK_EXTRACTOR": [
+      {
+        "level": 1,
+        "cost": 420,
+        "costResource": "ELIXIR",
+        "buildSeconds": 12,
+        "maxHp": 340,
+        "minTownHall": 2,
+        "productionPerHour": 24
+      },
+      {
+        "level": 2,
+        "cost": 680,
+        "costResource": "ELIXIR",
+        "buildSeconds": 27,
+        "maxHp": 435,
+        "minTownHall": 2,
+        "productionPerHour": 32
+      },
+      {
+        "level": 3,
+        "cost": 1102,
+        "costResource": "ELIXIR",
+        "buildSeconds": 39,
+        "maxHp": 557,
+        "minTownHall": 3,
+        "productionPerHour": 43
+      },
+      {
+        "level": 4,
+        "cost": 1786,
+        "costResource": "ELIXIR",
+        "buildSeconds": 58,
+        "maxHp": 713,
+        "minTownHall": 3,
+        "productionPerHour": 58
+      },
+      {
+        "level": 5,
+        "cost": 2893,
+        "costResource": "ELIXIR",
+        "buildSeconds": 86,
+        "maxHp": 913,
+        "minTownHall": 4,
+        "productionPerHour": 77
+      },
+      {
+        "level": 6,
+        "cost": 4686,
+        "costResource": "ELIXIR",
+        "buildSeconds": 128,
+        "maxHp": 1168,
+        "minTownHall": 4,
+        "productionPerHour": 104
+      },
+      {
+        "level": 7,
+        "cost": 7592,
+        "costResource": "ELIXIR",
+        "buildSeconds": 189,
+        "maxHp": 1495,
+        "minTownHall": 5,
+        "productionPerHour": 139
+      },
+      {
+        "level": 8,
+        "cost": 12299,
+        "costResource": "ELIXIR",
+        "buildSeconds": 280,
+        "maxHp": 1914,
+        "minTownHall": 5,
+        "productionPerHour": 186
+      },
+      {
+        "level": 9,
+        "cost": 19924,
+        "costResource": "ELIXIR",
+        "buildSeconds": 414,
+        "maxHp": 2450,
+        "minTownHall": 6,
+        "productionPerHour": 249
+      },
+      {
+        "level": 10,
+        "cost": 32276,
+        "costResource": "ELIXIR",
+        "buildSeconds": 613,
+        "maxHp": 3136,
+        "minTownHall": 6,
+        "productionPerHour": 334
+      }
+    ],
+    "BARRACKS": [
+      {
+        "level": 1,
+        "cost": 260,
+        "costResource": "ELIXIR",
+        "buildSeconds": 12,
+        "maxHp": 320,
+        "minTownHall": 1,
+        "speedBonusPct": 0
+      },
+      {
+        "level": 2,
+        "cost": 421,
+        "costResource": "ELIXIR",
+        "buildSeconds": 27,
+        "maxHp": 410,
+        "minTownHall": 1,
+        "speedBonusPct": 8
+      },
+      {
+        "level": 3,
+        "cost": 682,
+        "costResource": "ELIXIR",
+        "buildSeconds": 39,
+        "maxHp": 524,
+        "minTownHall": 2,
+        "speedBonusPct": 16
+      },
+      {
+        "level": 4,
+        "cost": 1105,
+        "costResource": "ELIXIR",
+        "buildSeconds": 58,
+        "maxHp": 671,
+        "minTownHall": 2,
+        "speedBonusPct": 24
+      },
+      {
+        "level": 5,
+        "cost": 1791,
+        "costResource": "ELIXIR",
+        "buildSeconds": 86,
+        "maxHp": 859,
+        "minTownHall": 3,
+        "speedBonusPct": 32
+      },
+      {
+        "level": 6,
+        "cost": 2901,
+        "costResource": "ELIXIR",
+        "buildSeconds": 128,
+        "maxHp": 1100,
+        "minTownHall": 3,
+        "speedBonusPct": 40
+      },
+      {
+        "level": 7,
+        "cost": 4700,
+        "costResource": "ELIXIR",
+        "buildSeconds": 189,
+        "maxHp": 1407,
+        "minTownHall": 4,
+        "speedBonusPct": 48
+      },
+      {
+        "level": 8,
+        "cost": 7613,
+        "costResource": "ELIXIR",
+        "buildSeconds": 280,
+        "maxHp": 1801,
+        "minTownHall": 4,
+        "speedBonusPct": 56
+      },
+      {
+        "level": 9,
+        "cost": 12334,
+        "costResource": "ELIXIR",
+        "buildSeconds": 414,
+        "maxHp": 2306,
+        "minTownHall": 5,
+        "speedBonusPct": 64
+      },
+      {
+        "level": 10,
+        "cost": 19981,
+        "costResource": "ELIXIR",
+        "buildSeconds": 613,
+        "maxHp": 2951,
+        "minTownHall": 5,
+        "speedBonusPct": 72
+      }
+    ],
+    "ADVANCED_BARRACKS": [
+      {
+        "level": 1,
+        "cost": 520,
+        "costResource": "ELIXIR",
+        "buildSeconds": 12,
+        "maxHp": 380,
+        "minTownHall": 2,
+        "speedBonusPct": 0
+      },
+      {
+        "level": 2,
+        "cost": 842,
+        "costResource": "ELIXIR",
+        "buildSeconds": 27,
+        "maxHp": 486,
+        "minTownHall": 2,
+        "speedBonusPct": 8
+      },
+      {
+        "level": 3,
+        "cost": 1365,
+        "costResource": "ELIXIR",
+        "buildSeconds": 39,
+        "maxHp": 623,
+        "minTownHall": 3,
+        "speedBonusPct": 16
+      },
+      {
+        "level": 4,
+        "cost": 2211,
+        "costResource": "ELIXIR",
+        "buildSeconds": 58,
+        "maxHp": 797,
+        "minTownHall": 3,
+        "speedBonusPct": 24
+      },
+      {
+        "level": 5,
+        "cost": 3581,
+        "costResource": "ELIXIR",
+        "buildSeconds": 86,
+        "maxHp": 1020,
+        "minTownHall": 4,
+        "speedBonusPct": 32
+      },
+      {
+        "level": 6,
+        "cost": 5802,
+        "costResource": "ELIXIR",
+        "buildSeconds": 128,
+        "maxHp": 1306,
+        "minTownHall": 4,
+        "speedBonusPct": 40
+      },
+      {
+        "level": 7,
+        "cost": 9399,
+        "costResource": "ELIXIR",
+        "buildSeconds": 189,
+        "maxHp": 1671,
+        "minTownHall": 5,
+        "speedBonusPct": 48
+      },
+      {
+        "level": 8,
+        "cost": 15227,
+        "costResource": "ELIXIR",
+        "buildSeconds": 280,
+        "maxHp": 2139,
+        "minTownHall": 5,
+        "speedBonusPct": 56
+      },
+      {
+        "level": 9,
+        "cost": 24667,
+        "costResource": "ELIXIR",
+        "buildSeconds": 414,
+        "maxHp": 2738,
+        "minTownHall": 6,
+        "speedBonusPct": 64
+      },
+      {
+        "level": 10,
+        "cost": 39961,
+        "costResource": "ELIXIR",
+        "buildSeconds": 613,
+        "maxHp": 3505,
+        "minTownHall": 6,
+        "speedBonusPct": 72
+      }
+    ],
+    "ARMY_CAMP": [
+      {
+        "level": 1,
+        "cost": 280,
+        "costResource": "ELIXIR",
+        "buildSeconds": 12,
+        "maxHp": 300,
+        "minTownHall": 1,
+        "housing": 20
+      },
+      {
+        "level": 2,
+        "cost": 454,
+        "costResource": "ELIXIR",
+        "buildSeconds": 27,
+        "maxHp": 384,
+        "minTownHall": 1,
+        "housing": 28
+      },
+      {
+        "level": 3,
+        "cost": 735,
+        "costResource": "ELIXIR",
+        "buildSeconds": 39,
+        "maxHp": 492,
+        "minTownHall": 2,
+        "housing": 36
+      },
+      {
+        "level": 4,
+        "cost": 1190,
+        "costResource": "ELIXIR",
+        "buildSeconds": 58,
+        "maxHp": 629,
+        "minTownHall": 2,
+        "housing": 44
+      },
+      {
+        "level": 5,
+        "cost": 1928,
+        "costResource": "ELIXIR",
+        "buildSeconds": 86,
+        "maxHp": 805,
+        "minTownHall": 3,
+        "housing": 52
+      },
+      {
+        "level": 6,
+        "cost": 3124,
+        "costResource": "ELIXIR",
+        "buildSeconds": 128,
+        "maxHp": 1031,
+        "minTownHall": 3,
+        "housing": 60
+      },
+      {
+        "level": 7,
+        "cost": 5061,
+        "costResource": "ELIXIR",
+        "buildSeconds": 189,
+        "maxHp": 1319,
+        "minTownHall": 4,
+        "housing": 68
+      },
+      {
+        "level": 8,
+        "cost": 8199,
+        "costResource": "ELIXIR",
+        "buildSeconds": 280,
+        "maxHp": 1689,
+        "minTownHall": 4,
+        "housing": 76
+      },
+      {
+        "level": 9,
+        "cost": 13282,
+        "costResource": "ELIXIR",
+        "buildSeconds": 414,
+        "maxHp": 2162,
+        "minTownHall": 5,
+        "housing": 84
+      },
+      {
+        "level": 10,
+        "cost": 21518,
+        "costResource": "ELIXIR",
+        "buildSeconds": 613,
+        "maxHp": 2767,
+        "minTownHall": 5,
+        "housing": 92
+      }
+    ],
+    "SPELL_FACTORY": [
+      {
+        "level": 1,
+        "cost": 460,
+        "costResource": "ELIXIR",
+        "buildSeconds": 12,
+        "maxHp": 340,
+        "minTownHall": 2,
+        "spellCap": 3
+      },
+      {
+        "level": 2,
+        "cost": 745,
+        "costResource": "ELIXIR",
+        "buildSeconds": 27,
+        "maxHp": 435,
+        "minTownHall": 2,
+        "spellCap": 3
+      },
+      {
+        "level": 3,
+        "cost": 1207,
+        "costResource": "ELIXIR",
+        "buildSeconds": 39,
+        "maxHp": 557,
+        "minTownHall": 3,
+        "spellCap": 4
+      },
+      {
+        "level": 4,
+        "cost": 1956,
+        "costResource": "ELIXIR",
+        "buildSeconds": 58,
+        "maxHp": 713,
+        "minTownHall": 3,
+        "spellCap": 4
+      },
+      {
+        "level": 5,
+        "cost": 3168,
+        "costResource": "ELIXIR",
+        "buildSeconds": 86,
+        "maxHp": 913,
+        "minTownHall": 4,
+        "spellCap": 5
+      },
+      {
+        "level": 6,
+        "cost": 5133,
+        "costResource": "ELIXIR",
+        "buildSeconds": 128,
+        "maxHp": 1168,
+        "minTownHall": 4,
+        "spellCap": 5
+      },
+      {
+        "level": 7,
+        "cost": 8315,
+        "costResource": "ELIXIR",
+        "buildSeconds": 189,
+        "maxHp": 1495,
+        "minTownHall": 5,
+        "spellCap": 6
+      },
+      {
+        "level": 8,
+        "cost": 13470,
+        "costResource": "ELIXIR",
+        "buildSeconds": 280,
+        "maxHp": 1914,
+        "minTownHall": 5,
+        "spellCap": 6
+      },
+      {
+        "level": 9,
+        "cost": 21821,
+        "costResource": "ELIXIR",
+        "buildSeconds": 414,
+        "maxHp": 2450,
+        "minTownHall": 6,
+        "spellCap": 7
+      },
+      {
+        "level": 10,
+        "cost": 35350,
+        "costResource": "ELIXIR",
+        "buildSeconds": 613,
+        "maxHp": 3136,
+        "minTownHall": 6,
+        "spellCap": 7
+      }
+    ],
+    "TRAINING_CENTER": [
+      {
+        "level": 1,
+        "cost": 340,
+        "costResource": "GOLD",
+        "buildSeconds": 12,
+        "maxHp": 360,
+        "minTownHall": 1,
+        "speedBonusPct": 10
+      },
+      {
+        "level": 2,
+        "cost": 551,
+        "costResource": "GOLD",
+        "buildSeconds": 27,
+        "maxHp": 461,
+        "minTownHall": 1,
+        "speedBonusPct": 17
+      },
+      {
+        "level": 3,
+        "cost": 892,
+        "costResource": "GOLD",
+        "buildSeconds": 39,
+        "maxHp": 590,
+        "minTownHall": 2,
+        "speedBonusPct": 24
+      },
+      {
+        "level": 4,
+        "cost": 1446,
+        "costResource": "GOLD",
+        "buildSeconds": 58,
+        "maxHp": 755,
+        "minTownHall": 2,
+        "speedBonusPct": 31
+      },
+      {
+        "level": 5,
+        "cost": 2342,
+        "costResource": "GOLD",
+        "buildSeconds": 86,
+        "maxHp": 966,
+        "minTownHall": 3,
+        "speedBonusPct": 38
+      },
+      {
+        "level": 6,
+        "cost": 3794,
+        "costResource": "GOLD",
+        "buildSeconds": 128,
+        "maxHp": 1237,
+        "minTownHall": 3,
+        "speedBonusPct": 45
+      },
+      {
+        "level": 7,
+        "cost": 6146,
+        "costResource": "GOLD",
+        "buildSeconds": 189,
+        "maxHp": 1583,
+        "minTownHall": 4,
+        "speedBonusPct": 52
+      },
+      {
+        "level": 8,
+        "cost": 9956,
+        "costResource": "GOLD",
+        "buildSeconds": 280,
+        "maxHp": 2027,
+        "minTownHall": 4,
+        "speedBonusPct": 59
+      },
+      {
+        "level": 9,
+        "cost": 16129,
+        "costResource": "GOLD",
+        "buildSeconds": 414,
+        "maxHp": 2594,
+        "minTownHall": 5,
+        "speedBonusPct": 66
+      },
+      {
+        "level": 10,
+        "cost": 26128,
+        "costResource": "GOLD",
+        "buildSeconds": 613,
+        "maxHp": 3320,
+        "minTownHall": 5,
+        "speedBonusPct": 73
+      }
+    ],
+    "ARCHER_TOWER": [
+      {
+        "level": 1,
+        "cost": 240,
+        "costResource": "GOLD",
+        "buildSeconds": 12,
+        "maxHp": 380,
+        "minTownHall": 1,
+        "dps": 20
+      },
+      {
+        "level": 2,
+        "cost": 389,
+        "costResource": "GOLD",
+        "buildSeconds": 27,
+        "maxHp": 486,
+        "minTownHall": 1,
+        "dps": 25
+      },
+      {
+        "level": 3,
+        "cost": 630,
+        "costResource": "GOLD",
+        "buildSeconds": 39,
+        "maxHp": 623,
+        "minTownHall": 2,
+        "dps": 31
+      },
+      {
+        "level": 4,
+        "cost": 1020,
+        "costResource": "GOLD",
+        "buildSeconds": 58,
+        "maxHp": 797,
+        "minTownHall": 2,
+        "dps": 38
+      },
+      {
+        "level": 5,
+        "cost": 1653,
+        "costResource": "GOLD",
+        "buildSeconds": 86,
+        "maxHp": 1020,
+        "minTownHall": 3,
+        "dps": 47
+      },
+      {
+        "level": 6,
+        "cost": 2678,
+        "costResource": "GOLD",
+        "buildSeconds": 128,
+        "maxHp": 1306,
+        "minTownHall": 3,
+        "dps": 59
+      },
+      {
+        "level": 7,
+        "cost": 4338,
+        "costResource": "GOLD",
+        "buildSeconds": 189,
+        "maxHp": 1671,
+        "minTownHall": 4,
+        "dps": 73
+      },
+      {
+        "level": 8,
+        "cost": 7028,
+        "costResource": "GOLD",
+        "buildSeconds": 280,
+        "maxHp": 2139,
+        "minTownHall": 4,
+        "dps": 90
+      },
+      {
+        "level": 9,
+        "cost": 11385,
+        "costResource": "GOLD",
+        "buildSeconds": 414,
+        "maxHp": 2738,
+        "minTownHall": 5,
+        "dps": 112
+      },
+      {
+        "level": 10,
+        "cost": 18444,
+        "costResource": "GOLD",
+        "buildSeconds": 613,
+        "maxHp": 3505,
+        "minTownHall": 5,
+        "dps": 139
+      }
+    ],
+    "CANNON": [
+      {
+        "level": 1,
+        "cost": 210,
+        "costResource": "GOLD",
+        "buildSeconds": 12,
+        "maxHp": 430,
+        "minTownHall": 1,
+        "dps": 24
+      },
+      {
+        "level": 2,
+        "cost": 340,
+        "costResource": "GOLD",
+        "buildSeconds": 27,
+        "maxHp": 550,
+        "minTownHall": 1,
+        "dps": 30
+      },
+      {
+        "level": 3,
+        "cost": 551,
+        "costResource": "GOLD",
+        "buildSeconds": 39,
+        "maxHp": 705,
+        "minTownHall": 2,
+        "dps": 38
+      },
+      {
+        "level": 4,
+        "cost": 893,
+        "costResource": "GOLD",
+        "buildSeconds": 58,
+        "maxHp": 902,
+        "minTownHall": 2,
+        "dps": 47
+      },
+      {
+        "level": 5,
+        "cost": 1446,
+        "costResource": "GOLD",
+        "buildSeconds": 86,
+        "maxHp": 1154,
+        "minTownHall": 3,
+        "dps": 59
+      },
+      {
+        "level": 6,
+        "cost": 2343,
+        "costResource": "GOLD",
+        "buildSeconds": 128,
+        "maxHp": 1477,
+        "minTownHall": 3,
+        "dps": 73
+      },
+      {
+        "level": 7,
+        "cost": 3796,
+        "costResource": "GOLD",
+        "buildSeconds": 189,
+        "maxHp": 1891,
+        "minTownHall": 4,
+        "dps": 92
+      },
+      {
+        "level": 8,
+        "cost": 6149,
+        "costResource": "GOLD",
+        "buildSeconds": 280,
+        "maxHp": 2421,
+        "minTownHall": 4,
+        "dps": 114
+      },
+      {
+        "level": 9,
+        "cost": 9962,
+        "costResource": "GOLD",
+        "buildSeconds": 414,
+        "maxHp": 3098,
+        "minTownHall": 5,
+        "dps": 143
+      },
+      {
+        "level": 10,
+        "cost": 16138,
+        "costResource": "GOLD",
+        "buildSeconds": 613,
+        "maxHp": 3966,
+        "minTownHall": 5,
+        "dps": 179
+      }
+    ],
+    "MORTAR": [
+      {
+        "level": 1,
+        "cost": 420,
+        "costResource": "GOLD",
+        "buildSeconds": 12,
+        "maxHp": 400,
+        "minTownHall": 2,
+        "dps": 18
+      },
+      {
+        "level": 2,
+        "cost": 680,
+        "costResource": "GOLD",
+        "buildSeconds": 27,
+        "maxHp": 512,
+        "minTownHall": 2,
+        "dps": 22
+      },
+      {
+        "level": 3,
+        "cost": 1102,
+        "costResource": "GOLD",
+        "buildSeconds": 39,
+        "maxHp": 655,
+        "minTownHall": 3,
+        "dps": 28
+      },
+      {
+        "level": 4,
+        "cost": 1786,
+        "costResource": "GOLD",
+        "buildSeconds": 58,
+        "maxHp": 839,
+        "minTownHall": 3,
+        "dps": 34
+      },
+      {
+        "level": 5,
+        "cost": 2893,
+        "costResource": "GOLD",
+        "buildSeconds": 86,
+        "maxHp": 1074,
+        "minTownHall": 4,
+        "dps": 43
+      },
+      {
+        "level": 6,
+        "cost": 4686,
+        "costResource": "GOLD",
+        "buildSeconds": 128,
+        "maxHp": 1374,
+        "minTownHall": 4,
+        "dps": 53
+      },
+      {
+        "level": 7,
+        "cost": 7592,
+        "costResource": "GOLD",
+        "buildSeconds": 189,
+        "maxHp": 1759,
+        "minTownHall": 5,
+        "dps": 65
+      },
+      {
+        "level": 8,
+        "cost": 12299,
+        "costResource": "GOLD",
+        "buildSeconds": 280,
+        "maxHp": 2252,
+        "minTownHall": 5,
+        "dps": 81
+      },
+      {
+        "level": 9,
+        "cost": 19924,
+        "costResource": "GOLD",
+        "buildSeconds": 414,
+        "maxHp": 2882,
+        "minTownHall": 6,
+        "dps": 101
+      },
+      {
+        "level": 10,
+        "cost": 32276,
+        "costResource": "GOLD",
+        "buildSeconds": 613,
+        "maxHp": 3689,
+        "minTownHall": 6,
+        "dps": 125
+      }
+    ],
+    "WIZARD_TOWER": [
+      {
+        "level": 1,
+        "cost": 520,
+        "costResource": "GOLD",
+        "buildSeconds": 12,
+        "maxHp": 460,
+        "minTownHall": 2,
+        "dps": 26
+      },
+      {
+        "level": 2,
+        "cost": 842,
+        "costResource": "GOLD",
+        "buildSeconds": 27,
+        "maxHp": 589,
+        "minTownHall": 2,
+        "dps": 32
+      },
+      {
+        "level": 3,
+        "cost": 1365,
+        "costResource": "GOLD",
+        "buildSeconds": 39,
+        "maxHp": 754,
+        "minTownHall": 3,
+        "dps": 39
+      },
+      {
+        "level": 4,
+        "cost": 2211,
+        "costResource": "GOLD",
+        "buildSeconds": 58,
+        "maxHp": 965,
+        "minTownHall": 3,
+        "dps": 48
+      },
+      {
+        "level": 5,
+        "cost": 3581,
+        "costResource": "GOLD",
+        "buildSeconds": 86,
+        "maxHp": 1235,
+        "minTownHall": 4,
+        "dps": 60
+      },
+      {
+        "level": 6,
+        "cost": 5802,
+        "costResource": "GOLD",
+        "buildSeconds": 128,
+        "maxHp": 1581,
+        "minTownHall": 4,
+        "dps": 73
+      },
+      {
+        "level": 7,
+        "cost": 9399,
+        "costResource": "GOLD",
+        "buildSeconds": 189,
+        "maxHp": 2023,
+        "minTownHall": 5,
+        "dps": 90
+      },
+      {
+        "level": 8,
+        "cost": 15227,
+        "costResource": "GOLD",
+        "buildSeconds": 280,
+        "maxHp": 2590,
+        "minTownHall": 5,
+        "dps": 111
+      },
+      {
+        "level": 9,
+        "cost": 24667,
+        "costResource": "GOLD",
+        "buildSeconds": 414,
+        "maxHp": 3315,
+        "minTownHall": 6,
+        "dps": 136
+      },
+      {
+        "level": 10,
+        "cost": 39961,
+        "costResource": "GOLD",
+        "buildSeconds": 613,
+        "maxHp": 4243,
+        "minTownHall": 6,
+        "dps": 168
+      }
+    ],
+    "AIR_DEFENSE": [
+      {
+        "level": 1,
+        "cost": 480,
+        "costResource": "GOLD",
+        "buildSeconds": 12,
+        "maxHp": 520,
+        "minTownHall": 2,
+        "dps": 48
+      },
+      {
+        "level": 2,
+        "cost": 778,
+        "costResource": "GOLD",
+        "buildSeconds": 27,
+        "maxHp": 666,
+        "minTownHall": 2,
+        "dps": 60
+      },
+      {
+        "level": 3,
+        "cost": 1260,
+        "costResource": "GOLD",
+        "buildSeconds": 39,
+        "maxHp": 852,
+        "minTownHall": 3,
+        "dps": 76
+      },
+      {
+        "level": 4,
+        "cost": 2041,
+        "costResource": "GOLD",
+        "buildSeconds": 58,
+        "maxHp": 1091,
+        "minTownHall": 3,
+        "dps": 96
+      },
+      {
+        "level": 5,
+        "cost": 3306,
+        "costResource": "GOLD",
+        "buildSeconds": 86,
+        "maxHp": 1396,
+        "minTownHall": 4,
+        "dps": 121
+      },
+      {
+        "level": 6,
+        "cost": 5356,
+        "costResource": "GOLD",
+        "buildSeconds": 128,
+        "maxHp": 1787,
+        "minTownHall": 4,
+        "dps": 152
+      },
+      {
+        "level": 7,
+        "cost": 8676,
+        "costResource": "GOLD",
+        "buildSeconds": 189,
+        "maxHp": 2287,
+        "minTownHall": 5,
+        "dps": 192
+      },
+      {
+        "level": 8,
+        "cost": 14056,
+        "costResource": "GOLD",
+        "buildSeconds": 280,
+        "maxHp": 2927,
+        "minTownHall": 5,
+        "dps": 242
+      },
+      {
+        "level": 9,
+        "cost": 22770,
+        "costResource": "GOLD",
+        "buildSeconds": 414,
+        "maxHp": 3747,
+        "minTownHall": 6,
+        "dps": 305
+      },
+      {
+        "level": 10,
+        "cost": 36887,
+        "costResource": "GOLD",
+        "buildSeconds": 613,
+        "maxHp": 4796,
+        "minTownHall": 6,
+        "dps": 384
+      }
+    ],
+    "HIDDEN_TRAP": [
+      {
+        "level": 1,
+        "cost": 120,
+        "costResource": "GOLD",
+        "buildSeconds": 12,
+        "maxHp": 60,
+        "minTownHall": 1,
+        "dps": 68
+      },
+      {
+        "level": 2,
+        "cost": 194,
+        "costResource": "GOLD",
+        "buildSeconds": 27,
+        "maxHp": 60,
+        "minTownHall": 1,
+        "dps": 87
+      },
+      {
+        "level": 3,
+        "cost": 315,
+        "costResource": "GOLD",
+        "buildSeconds": 39,
+        "maxHp": 60,
+        "minTownHall": 2,
+        "dps": 111
+      },
+      {
+        "level": 4,
+        "cost": 510,
+        "costResource": "GOLD",
+        "buildSeconds": 58,
+        "maxHp": 60,
+        "minTownHall": 2,
+        "dps": 143
+      },
+      {
+        "level": 5,
+        "cost": 826,
+        "costResource": "GOLD",
+        "buildSeconds": 86,
+        "maxHp": 60,
+        "minTownHall": 3,
+        "dps": 183
+      },
+      {
+        "level": 6,
+        "cost": 1339,
+        "costResource": "GOLD",
+        "buildSeconds": 128,
+        "maxHp": 60,
+        "minTownHall": 3,
+        "dps": 234
+      },
+      {
+        "level": 7,
+        "cost": 2169,
+        "costResource": "GOLD",
+        "buildSeconds": 189,
+        "maxHp": 60,
+        "minTownHall": 4,
+        "dps": 299
+      },
+      {
+        "level": 8,
+        "cost": 3514,
+        "costResource": "GOLD",
+        "buildSeconds": 280,
+        "maxHp": 60,
+        "minTownHall": 4,
+        "dps": 383
+      },
+      {
+        "level": 9,
+        "cost": 5692,
+        "costResource": "GOLD",
+        "buildSeconds": 414,
+        "maxHp": 60,
+        "minTownHall": 5,
+        "dps": 490
+      },
+      {
+        "level": 10,
+        "cost": 9222,
+        "costResource": "GOLD",
+        "buildSeconds": 613,
+        "maxHp": 60,
+        "minTownHall": 5,
+        "dps": 627
+      }
+    ],
+    "WALL": [
+      {
+        "level": 1,
+        "cost": 45,
+        "costResource": "GOLD",
+        "buildSeconds": 0,
+        "maxHp": 240,
+        "minTownHall": 1
+      },
+      {
+        "level": 2,
+        "cost": 71,
+        "costResource": "GOLD",
+        "buildSeconds": 0,
+        "maxHp": 331,
+        "minTownHall": 1
+      },
+      {
+        "level": 3,
+        "cost": 112,
+        "costResource": "GOLD",
+        "buildSeconds": 0,
+        "maxHp": 457,
+        "minTownHall": 2
+      },
+      {
+        "level": 4,
+        "cost": 177,
+        "costResource": "GOLD",
+        "buildSeconds": 0,
+        "maxHp": 631,
+        "minTownHall": 2
+      },
+      {
+        "level": 5,
+        "cost": 280,
+        "costResource": "GOLD",
+        "buildSeconds": 0,
+        "maxHp": 870,
+        "minTownHall": 3
+      },
+      {
+        "level": 6,
+        "cost": 443,
+        "costResource": "GOLD",
+        "buildSeconds": 0,
+        "maxHp": 1201,
+        "minTownHall": 3
+      },
+      {
+        "level": 7,
+        "cost": 700,
+        "costResource": "GOLD",
+        "buildSeconds": 0,
+        "maxHp": 1658,
+        "minTownHall": 4
+      },
+      {
+        "level": 8,
+        "cost": 1106,
+        "costResource": "GOLD",
+        "buildSeconds": 0,
+        "maxHp": 2288,
+        "minTownHall": 4
+      },
+      {
+        "level": 9,
+        "cost": 1748,
+        "costResource": "GOLD",
+        "buildSeconds": 0,
+        "maxHp": 3157,
+        "minTownHall": 5
+      },
+      {
+        "level": 10,
+        "cost": 2761,
+        "costResource": "GOLD",
+        "buildSeconds": 0,
+        "maxHp": 4356,
+        "minTownHall": 5
+      }
+    ],
+    "TOWN_HALL": [
+      {
+        "level": 1,
+        "cost": 600,
+        "costResource": "GOLD",
+        "buildSeconds": 12,
+        "maxHp": 1200,
+        "minTownHall": 1,
+        "storageCap": 4500
+      },
+      {
+        "level": 2,
+        "cost": 1032,
+        "costResource": "GOLD",
+        "buildSeconds": 27,
+        "maxHp": 1584,
+        "minTownHall": 2,
+        "storageCap": 7200
+      },
+      {
+        "level": 3,
+        "cost": 1775,
+        "costResource": "GOLD",
+        "buildSeconds": 39,
+        "maxHp": 2091,
+        "minTownHall": 3,
+        "storageCap": 11520
+      },
+      {
+        "level": 4,
+        "cost": 3053,
+        "costResource": "GOLD",
+        "buildSeconds": 58,
+        "maxHp": 2760,
+        "minTownHall": 4,
+        "storageCap": 18432
+      },
+      {
+        "level": 5,
+        "cost": 5251,
+        "costResource": "GOLD",
+        "buildSeconds": 86,
+        "maxHp": 3643,
+        "minTownHall": 5,
+        "storageCap": 29491
+      },
+      {
+        "level": 6,
+        "cost": 9032,
+        "costResource": "GOLD",
+        "buildSeconds": 128,
+        "maxHp": 4809,
+        "minTownHall": 6,
+        "storageCap": 47186
+      },
+      {
+        "level": 7,
+        "cost": 15535,
+        "costResource": "GOLD",
+        "buildSeconds": 189,
+        "maxHp": 6348,
+        "minTownHall": 7,
+        "storageCap": 75497
+      },
+      {
+        "level": 8,
+        "cost": 26721,
+        "costResource": "GOLD",
+        "buildSeconds": 280,
+        "maxHp": 8379,
+        "minTownHall": 8,
+        "storageCap": 120796
+      },
+      {
+        "level": 9,
+        "cost": 45960,
+        "costResource": "GOLD",
+        "buildSeconds": 414,
+        "maxHp": 11060,
+        "minTownHall": 9,
+        "storageCap": 193274
+      },
+      {
+        "level": 10,
+        "cost": 79051,
+        "costResource": "GOLD",
+        "buildSeconds": 613,
+        "maxHp": 14600,
+        "minTownHall": 10,
+        "storageCap": 309238
+      }
+    ],
+    "CLAN_CASTLE": [
+      {
+        "level": 1,
+        "cost": 450,
+        "costResource": "GOLD",
+        "buildSeconds": 12,
+        "maxHp": 720,
+        "minTownHall": 1,
+        "housing": 10
+      },
+      {
+        "level": 2,
+        "cost": 729,
+        "costResource": "GOLD",
+        "buildSeconds": 27,
+        "maxHp": 922,
+        "minTownHall": 1,
+        "housing": 15
+      },
+      {
+        "level": 3,
+        "cost": 1181,
+        "costResource": "GOLD",
+        "buildSeconds": 39,
+        "maxHp": 1180,
+        "minTownHall": 2,
+        "housing": 20
+      },
+      {
+        "level": 4,
+        "cost": 1913,
+        "costResource": "GOLD",
+        "buildSeconds": 58,
+        "maxHp": 1510,
+        "minTownHall": 2,
+        "housing": 25
+      },
+      {
+        "level": 5,
+        "cost": 3099,
+        "costResource": "GOLD",
+        "buildSeconds": 86,
+        "maxHp": 1933,
+        "minTownHall": 3,
+        "housing": 30
+      },
+      {
+        "level": 6,
+        "cost": 5021,
+        "costResource": "GOLD",
+        "buildSeconds": 128,
+        "maxHp": 2474,
+        "minTownHall": 3,
+        "housing": 35
+      },
+      {
+        "level": 7,
+        "cost": 8134,
+        "costResource": "GOLD",
+        "buildSeconds": 189,
+        "maxHp": 3167,
+        "minTownHall": 4,
+        "housing": 40
+      },
+      {
+        "level": 8,
+        "cost": 13177,
+        "costResource": "GOLD",
+        "buildSeconds": 280,
+        "maxHp": 4053,
+        "minTownHall": 4,
+        "housing": 45
+      },
+      {
+        "level": 9,
+        "cost": 21347,
+        "costResource": "GOLD",
+        "buildSeconds": 414,
+        "maxHp": 5188,
+        "minTownHall": 5,
+        "housing": 50
+      },
+      {
+        "level": 10,
+        "cost": 34582,
+        "costResource": "GOLD",
+        "buildSeconds": 613,
+        "maxHp": 6641,
+        "minTownHall": 5,
+        "housing": 55
+      }
+    ],
+    "BUILDER_HUT": [
+      {
+        "level": 1,
+        "cost": 100,
+        "costResource": "GEMS",
+        "buildSeconds": 0,
+        "maxHp": 260,
+        "minTownHall": 1
+      },
+      {
+        "level": 2,
+        "cost": 400,
+        "costResource": "GEMS",
+        "buildSeconds": 0,
+        "maxHp": 300,
+        "minTownHall": 1
+      },
+      {
+        "level": 3,
+        "cost": 900,
+        "costResource": "GEMS",
+        "buildSeconds": 0,
+        "maxHp": 340,
+        "minTownHall": 1
+      },
+      {
+        "level": 4,
+        "cost": 1600,
+        "costResource": "GEMS",
+        "buildSeconds": 0,
+        "maxHp": 380,
+        "minTownHall": 1
+      },
+      {
+        "level": 5,
+        "cost": 2500,
+        "costResource": "GEMS",
+        "buildSeconds": 0,
+        "maxHp": 420,
+        "minTownHall": 1
+      }
+    ],
+    "LABORATORY": [
+      {
+        "level": 1,
+        "cost": 400,
+        "costResource": "ELIXIR",
+        "buildSeconds": 12,
+        "maxHp": 440,
+        "minTownHall": 2
+      },
+      {
+        "level": 2,
+        "cost": 648,
+        "costResource": "ELIXIR",
+        "buildSeconds": 27,
+        "maxHp": 563,
+        "minTownHall": 2
+      },
+      {
+        "level": 3,
+        "cost": 1050,
+        "costResource": "ELIXIR",
+        "buildSeconds": 39,
+        "maxHp": 721,
+        "minTownHall": 3
+      },
+      {
+        "level": 4,
+        "cost": 1701,
+        "costResource": "ELIXIR",
+        "buildSeconds": 58,
+        "maxHp": 923,
+        "minTownHall": 3
+      },
+      {
+        "level": 5,
+        "cost": 2755,
+        "costResource": "ELIXIR",
+        "buildSeconds": 86,
+        "maxHp": 1181,
+        "minTownHall": 4
+      },
+      {
+        "level": 6,
+        "cost": 4463,
+        "costResource": "ELIXIR",
+        "buildSeconds": 128,
+        "maxHp": 1512,
+        "minTownHall": 4
+      },
+      {
+        "level": 7,
+        "cost": 7230,
+        "costResource": "ELIXIR",
+        "buildSeconds": 189,
+        "maxHp": 1935,
+        "minTownHall": 5
+      },
+      {
+        "level": 8,
+        "cost": 11713,
+        "costResource": "ELIXIR",
+        "buildSeconds": 280,
+        "maxHp": 2477,
+        "minTownHall": 5
+      },
+      {
+        "level": 9,
+        "cost": 18975,
+        "costResource": "ELIXIR",
+        "buildSeconds": 414,
+        "maxHp": 3171,
+        "minTownHall": 6
+      },
+      {
+        "level": 10,
+        "cost": 30739,
+        "costResource": "ELIXIR",
+        "buildSeconds": 613,
+        "maxHp": 4058,
+        "minTownHall": 6
+      }
+    ]
+  },
+  "troops": {
+    "SWORDSMAN": [
+      {
+        "level": 1,
+        "hp": 95,
+        "dps": 18,
+        "trainCost": 25,
+        "upgradeCost": 450,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 20,
+        "minLabLevel": 1
+      },
+      {
+        "level": 2,
+        "hp": 112,
+        "dps": 21,
+        "trainCost": 28,
+        "upgradeCost": 684,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 28,
+        "minLabLevel": 2
+      },
+      {
+        "level": 3,
+        "hp": 132,
+        "dps": 25,
+        "trainCost": 30,
+        "upgradeCost": 1040,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 39,
+        "minLabLevel": 3
+      },
+      {
+        "level": 4,
+        "hp": 156,
+        "dps": 29,
+        "trainCost": 33,
+        "upgradeCost": 1580,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 55,
+        "minLabLevel": 4
+      },
+      {
+        "level": 5,
+        "hp": 184,
+        "dps": 34,
+        "trainCost": 37,
+        "upgradeCost": 2402,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 77,
+        "minLabLevel": 5
+      },
+      {
+        "level": 6,
+        "hp": 217,
+        "dps": 39,
+        "trainCost": 40,
+        "upgradeCost": 3651,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 108,
+        "minLabLevel": 6
+      },
+      {
+        "level": 7,
+        "hp": 256,
+        "dps": 46,
+        "trainCost": 44,
+        "upgradeCost": 5550,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 151,
+        "minLabLevel": 7
+      },
+      {
+        "level": 8,
+        "hp": 303,
+        "dps": 54,
+        "trainCost": 49,
+        "upgradeCost": 8436,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 211,
+        "minLabLevel": 8
+      },
+      {
+        "level": 9,
+        "hp": 357,
+        "dps": 63,
+        "trainCost": 54,
+        "upgradeCost": 12822,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 295,
+        "minLabLevel": 9
+      },
+      {
+        "level": 10,
+        "hp": 421,
+        "dps": 74,
+        "trainCost": 59,
+        "upgradeCost": 19490,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 413,
+        "minLabLevel": 10
+      }
+    ],
+    "ARCHER": [
+      {
+        "level": 1,
+        "hp": 52,
+        "dps": 22,
+        "trainCost": 35,
+        "upgradeCost": 520,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 20,
+        "minLabLevel": 1
+      },
+      {
+        "level": 2,
+        "hp": 61,
+        "dps": 26,
+        "trainCost": 38,
+        "upgradeCost": 790,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 28,
+        "minLabLevel": 2
+      },
+      {
+        "level": 3,
+        "hp": 72,
+        "dps": 30,
+        "trainCost": 42,
+        "upgradeCost": 1201,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 39,
+        "minLabLevel": 3
+      },
+      {
+        "level": 4,
+        "hp": 85,
+        "dps": 35,
+        "trainCost": 47,
+        "upgradeCost": 1826,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 55,
+        "minLabLevel": 4
+      },
+      {
+        "level": 5,
+        "hp": 101,
+        "dps": 41,
+        "trainCost": 51,
+        "upgradeCost": 2776,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 77,
+        "minLabLevel": 5
+      },
+      {
+        "level": 6,
+        "hp": 119,
+        "dps": 48,
+        "trainCost": 56,
+        "upgradeCost": 4219,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 108,
+        "minLabLevel": 6
+      },
+      {
+        "level": 7,
+        "hp": 140,
+        "dps": 56,
+        "trainCost": 62,
+        "upgradeCost": 6413,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 151,
+        "minLabLevel": 7
+      },
+      {
+        "level": 8,
+        "hp": 166,
+        "dps": 66,
+        "trainCost": 68,
+        "upgradeCost": 9748,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 211,
+        "minLabLevel": 8
+      },
+      {
+        "level": 9,
+        "hp": 195,
+        "dps": 77,
+        "trainCost": 75,
+        "upgradeCost": 14817,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 295,
+        "minLabLevel": 9
+      },
+      {
+        "level": 10,
+        "hp": 231,
+        "dps": 90,
+        "trainCost": 83,
+        "upgradeCost": 22521,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 413,
+        "minLabLevel": 10
+      }
+    ],
+    "GIANT": [
+      {
+        "level": 1,
+        "hp": 360,
+        "dps": 26,
+        "trainCost": 120,
+        "upgradeCost": 750,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 20,
+        "minLabLevel": 1
+      },
+      {
+        "level": 2,
+        "hp": 425,
+        "dps": 30,
+        "trainCost": 132,
+        "upgradeCost": 1140,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 28,
+        "minLabLevel": 2
+      },
+      {
+        "level": 3,
+        "hp": 501,
+        "dps": 36,
+        "trainCost": 145,
+        "upgradeCost": 1733,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 39,
+        "minLabLevel": 3
+      },
+      {
+        "level": 4,
+        "hp": 591,
+        "dps": 42,
+        "trainCost": 160,
+        "upgradeCost": 2634,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 55,
+        "minLabLevel": 4
+      },
+      {
+        "level": 5,
+        "hp": 698,
+        "dps": 49,
+        "trainCost": 176,
+        "upgradeCost": 4003,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 77,
+        "minLabLevel": 5
+      },
+      {
+        "level": 6,
+        "hp": 824,
+        "dps": 57,
+        "trainCost": 193,
+        "upgradeCost": 6085,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 108,
+        "minLabLevel": 6
+      },
+      {
+        "level": 7,
+        "hp": 972,
+        "dps": 67,
+        "trainCost": 213,
+        "upgradeCost": 9250,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 151,
+        "minLabLevel": 7
+      },
+      {
+        "level": 8,
+        "hp": 1147,
+        "dps": 78,
+        "trainCost": 234,
+        "upgradeCost": 14059,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 211,
+        "minLabLevel": 8
+      },
+      {
+        "level": 9,
+        "hp": 1353,
+        "dps": 91,
+        "trainCost": 257,
+        "upgradeCost": 21370,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 295,
+        "minLabLevel": 9
+      },
+      {
+        "level": 10,
+        "hp": 1597,
+        "dps": 107,
+        "trainCost": 283,
+        "upgradeCost": 32483,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 413,
+        "minLabLevel": 10
+      }
+    ],
+    "MAGE": [
+      {
+        "level": 1,
+        "hp": 92,
+        "dps": 54,
+        "trainCost": 150,
+        "upgradeCost": 900,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 20,
+        "minLabLevel": 1
+      },
+      {
+        "level": 2,
+        "hp": 109,
+        "dps": 63,
+        "trainCost": 165,
+        "upgradeCost": 1368,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 28,
+        "minLabLevel": 2
+      },
+      {
+        "level": 3,
+        "hp": 128,
+        "dps": 74,
+        "trainCost": 182,
+        "upgradeCost": 2079,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 39,
+        "minLabLevel": 3
+      },
+      {
+        "level": 4,
+        "hp": 151,
+        "dps": 86,
+        "trainCost": 200,
+        "upgradeCost": 3161,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 55,
+        "minLabLevel": 4
+      },
+      {
+        "level": 5,
+        "hp": 178,
+        "dps": 101,
+        "trainCost": 220,
+        "upgradeCost": 4804,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 77,
+        "minLabLevel": 5
+      },
+      {
+        "level": 6,
+        "hp": 210,
+        "dps": 118,
+        "trainCost": 242,
+        "upgradeCost": 7302,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 108,
+        "minLabLevel": 6
+      },
+      {
+        "level": 7,
+        "hp": 248,
+        "dps": 139,
+        "trainCost": 266,
+        "upgradeCost": 11100,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 151,
+        "minLabLevel": 7
+      },
+      {
+        "level": 8,
+        "hp": 293,
+        "dps": 162,
+        "trainCost": 292,
+        "upgradeCost": 16871,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 211,
+        "minLabLevel": 8
+      },
+      {
+        "level": 9,
+        "hp": 346,
+        "dps": 190,
+        "trainCost": 322,
+        "upgradeCost": 25644,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 295,
+        "minLabLevel": 9
+      },
+      {
+        "level": 10,
+        "hp": 408,
+        "dps": 222,
+        "trainCost": 354,
+        "upgradeCost": 38979,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 413,
+        "minLabLevel": 10
+      }
+    ],
+    "HEALER": [
+      {
+        "level": 1,
+        "hp": 240,
+        "dps": 38,
+        "trainCost": 260,
+        "upgradeCost": 1200,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 20,
+        "minLabLevel": 1
+      },
+      {
+        "level": 2,
+        "hp": 283,
+        "dps": 44,
+        "trainCost": 286,
+        "upgradeCost": 1824,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 28,
+        "minLabLevel": 2
+      },
+      {
+        "level": 3,
+        "hp": 334,
+        "dps": 52,
+        "trainCost": 315,
+        "upgradeCost": 2772,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 39,
+        "minLabLevel": 3
+      },
+      {
+        "level": 4,
+        "hp": 394,
+        "dps": 61,
+        "trainCost": 346,
+        "upgradeCost": 4214,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 55,
+        "minLabLevel": 4
+      },
+      {
+        "level": 5,
+        "hp": 465,
+        "dps": 71,
+        "trainCost": 381,
+        "upgradeCost": 6406,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 77,
+        "minLabLevel": 5
+      },
+      {
+        "level": 6,
+        "hp": 549,
+        "dps": 83,
+        "trainCost": 419,
+        "upgradeCost": 9736,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 108,
+        "minLabLevel": 6
+      },
+      {
+        "level": 7,
+        "hp": 648,
+        "dps": 97,
+        "trainCost": 461,
+        "upgradeCost": 14799,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 151,
+        "minLabLevel": 7
+      },
+      {
+        "level": 8,
+        "hp": 765,
+        "dps": 114,
+        "trainCost": 507,
+        "upgradeCost": 22495,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 211,
+        "minLabLevel": 8
+      },
+      {
+        "level": 9,
+        "hp": 902,
+        "dps": 133,
+        "trainCost": 557,
+        "upgradeCost": 34192,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 295,
+        "minLabLevel": 9
+      },
+      {
+        "level": 10,
+        "hp": 1065,
+        "dps": 156,
+        "trainCost": 613,
+        "upgradeCost": 51972,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 413,
+        "minLabLevel": 10
+      }
+    ],
+    "DRAGON": [
+      {
+        "level": 1,
+        "hp": 680,
+        "dps": 98,
+        "trainCost": 420,
+        "upgradeCost": 1600,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 20,
+        "minLabLevel": 1
+      },
+      {
+        "level": 2,
+        "hp": 802,
+        "dps": 115,
+        "trainCost": 462,
+        "upgradeCost": 2432,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 28,
+        "minLabLevel": 2
+      },
+      {
+        "level": 3,
+        "hp": 947,
+        "dps": 134,
+        "trainCost": 508,
+        "upgradeCost": 3697,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 39,
+        "minLabLevel": 3
+      },
+      {
+        "level": 4,
+        "hp": 1117,
+        "dps": 157,
+        "trainCost": 559,
+        "upgradeCost": 5619,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 55,
+        "minLabLevel": 4
+      },
+      {
+        "level": 5,
+        "hp": 1318,
+        "dps": 184,
+        "trainCost": 615,
+        "upgradeCost": 8541,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 77,
+        "minLabLevel": 5
+      },
+      {
+        "level": 6,
+        "hp": 1556,
+        "dps": 215,
+        "trainCost": 676,
+        "upgradeCost": 12982,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 108,
+        "minLabLevel": 6
+      },
+      {
+        "level": 7,
+        "hp": 1836,
+        "dps": 251,
+        "trainCost": 744,
+        "upgradeCost": 19732,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 151,
+        "minLabLevel": 7
+      },
+      {
+        "level": 8,
+        "hp": 2166,
+        "dps": 294,
+        "trainCost": 818,
+        "upgradeCost": 29993,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 211,
+        "minLabLevel": 8
+      },
+      {
+        "level": 9,
+        "hp": 2556,
+        "dps": 344,
+        "trainCost": 900,
+        "upgradeCost": 45590,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 295,
+        "minLabLevel": 9
+      },
+      {
+        "level": 10,
+        "hp": 3016,
+        "dps": 403,
+        "trainCost": 990,
+        "upgradeCost": 69297,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 413,
+        "minLabLevel": 10
+      }
+    ],
+    "GOBLIN": [
+      {
+        "level": 1,
+        "hp": 46,
+        "dps": 20,
+        "trainCost": 22,
+        "upgradeCost": 420,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 20,
+        "minLabLevel": 1
+      },
+      {
+        "level": 2,
+        "hp": 54,
+        "dps": 23,
+        "trainCost": 24,
+        "upgradeCost": 638,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 28,
+        "minLabLevel": 2
+      },
+      {
+        "level": 3,
+        "hp": 64,
+        "dps": 27,
+        "trainCost": 27,
+        "upgradeCost": 970,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 39,
+        "minLabLevel": 3
+      },
+      {
+        "level": 4,
+        "hp": 76,
+        "dps": 32,
+        "trainCost": 29,
+        "upgradeCost": 1475,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 55,
+        "minLabLevel": 4
+      },
+      {
+        "level": 5,
+        "hp": 89,
+        "dps": 37,
+        "trainCost": 32,
+        "upgradeCost": 2242,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 77,
+        "minLabLevel": 5
+      },
+      {
+        "level": 6,
+        "hp": 105,
+        "dps": 44,
+        "trainCost": 35,
+        "upgradeCost": 3408,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 108,
+        "minLabLevel": 6
+      },
+      {
+        "level": 7,
+        "hp": 124,
+        "dps": 51,
+        "trainCost": 39,
+        "upgradeCost": 5180,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 151,
+        "minLabLevel": 7
+      },
+      {
+        "level": 8,
+        "hp": 147,
+        "dps": 60,
+        "trainCost": 43,
+        "upgradeCost": 7873,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 211,
+        "minLabLevel": 8
+      },
+      {
+        "level": 9,
+        "hp": 173,
+        "dps": 70,
+        "trainCost": 47,
+        "upgradeCost": 11967,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 295,
+        "minLabLevel": 9
+      },
+      {
+        "level": 10,
+        "hp": 204,
+        "dps": 82,
+        "trainCost": 52,
+        "upgradeCost": 18190,
+        "upgradeResource": "ELIXIR",
+        "upgradeSeconds": 413,
+        "minLabLevel": 10
+      }
+    ],
+    "GOLEM": [
+      {
+        "level": 1,
+        "hp": 1250,
+        "dps": 42,
+        "trainCost": 48,
+        "upgradeCost": 120,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 20,
+        "minLabLevel": 1
+      },
+      {
+        "level": 2,
+        "hp": 1475,
+        "dps": 49,
+        "trainCost": 53,
+        "upgradeCost": 182,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 28,
+        "minLabLevel": 2
+      },
+      {
+        "level": 3,
+        "hp": 1740,
+        "dps": 57,
+        "trainCost": 58,
+        "upgradeCost": 277,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 39,
+        "minLabLevel": 3
+      },
+      {
+        "level": 4,
+        "hp": 2054,
+        "dps": 67,
+        "trainCost": 64,
+        "upgradeCost": 421,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 55,
+        "minLabLevel": 4
+      },
+      {
+        "level": 5,
+        "hp": 2423,
+        "dps": 79,
+        "trainCost": 70,
+        "upgradeCost": 641,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 77,
+        "minLabLevel": 5
+      },
+      {
+        "level": 6,
+        "hp": 2860,
+        "dps": 92,
+        "trainCost": 77,
+        "upgradeCost": 974,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 108,
+        "minLabLevel": 6
+      },
+      {
+        "level": 7,
+        "hp": 3374,
+        "dps": 108,
+        "trainCost": 85,
+        "upgradeCost": 1480,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 151,
+        "minLabLevel": 7
+      },
+      {
+        "level": 8,
+        "hp": 3982,
+        "dps": 126,
+        "trainCost": 94,
+        "upgradeCost": 2250,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 211,
+        "minLabLevel": 8
+      },
+      {
+        "level": 9,
+        "hp": 4699,
+        "dps": 147,
+        "trainCost": 103,
+        "upgradeCost": 3419,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 295,
+        "minLabLevel": 9
+      },
+      {
+        "level": 10,
+        "hp": 5544,
+        "dps": 173,
+        "trainCost": 113,
+        "upgradeCost": 5197,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 413,
+        "minLabLevel": 10
+      }
+    ],
+    "ASSASSIN": [
+      {
+        "level": 1,
+        "hp": 185,
+        "dps": 86,
+        "trainCost": 30,
+        "upgradeCost": 95,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 20,
+        "minLabLevel": 1
+      },
+      {
+        "level": 2,
+        "hp": 218,
+        "dps": 101,
+        "trainCost": 33,
+        "upgradeCost": 144,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 28,
+        "minLabLevel": 2
+      },
+      {
+        "level": 3,
+        "hp": 258,
+        "dps": 118,
+        "trainCost": 36,
+        "upgradeCost": 219,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 39,
+        "minLabLevel": 3
+      },
+      {
+        "level": 4,
+        "hp": 304,
+        "dps": 138,
+        "trainCost": 40,
+        "upgradeCost": 334,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 55,
+        "minLabLevel": 4
+      },
+      {
+        "level": 5,
+        "hp": 359,
+        "dps": 161,
+        "trainCost": 44,
+        "upgradeCost": 507,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 77,
+        "minLabLevel": 5
+      },
+      {
+        "level": 6,
+        "hp": 423,
+        "dps": 189,
+        "trainCost": 48,
+        "upgradeCost": 771,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 108,
+        "minLabLevel": 6
+      },
+      {
+        "level": 7,
+        "hp": 499,
+        "dps": 221,
+        "trainCost": 53,
+        "upgradeCost": 1172,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 151,
+        "minLabLevel": 7
+      },
+      {
+        "level": 8,
+        "hp": 589,
+        "dps": 258,
+        "trainCost": 58,
+        "upgradeCost": 1781,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 211,
+        "minLabLevel": 8
+      },
+      {
+        "level": 9,
+        "hp": 695,
+        "dps": 302,
+        "trainCost": 64,
+        "upgradeCost": 2707,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 295,
+        "minLabLevel": 9
+      },
+      {
+        "level": 10,
+        "hp": 821,
+        "dps": 353,
+        "trainCost": 71,
+        "upgradeCost": 4114,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 413,
+        "minLabLevel": 10
+      }
+    ],
+    "ROYAL_KNIGHT": [
+      {
+        "level": 1,
+        "hp": 560,
+        "dps": 74,
+        "trainCost": 42,
+        "upgradeCost": 130,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 20,
+        "minLabLevel": 1
+      },
+      {
+        "level": 2,
+        "hp": 661,
+        "dps": 87,
+        "trainCost": 46,
+        "upgradeCost": 198,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 28,
+        "minLabLevel": 2
+      },
+      {
+        "level": 3,
+        "hp": 780,
+        "dps": 101,
+        "trainCost": 51,
+        "upgradeCost": 300,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 39,
+        "minLabLevel": 3
+      },
+      {
+        "level": 4,
+        "hp": 920,
+        "dps": 119,
+        "trainCost": 56,
+        "upgradeCost": 457,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 55,
+        "minLabLevel": 4
+      },
+      {
+        "level": 5,
+        "hp": 1086,
+        "dps": 139,
+        "trainCost": 61,
+        "upgradeCost": 694,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 77,
+        "minLabLevel": 5
+      },
+      {
+        "level": 6,
+        "hp": 1281,
+        "dps": 162,
+        "trainCost": 68,
+        "upgradeCost": 1055,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 108,
+        "minLabLevel": 6
+      },
+      {
+        "level": 7,
+        "hp": 1512,
+        "dps": 190,
+        "trainCost": 74,
+        "upgradeCost": 1603,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 151,
+        "minLabLevel": 7
+      },
+      {
+        "level": 8,
+        "hp": 1784,
+        "dps": 222,
+        "trainCost": 82,
+        "upgradeCost": 2437,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 211,
+        "minLabLevel": 8
+      },
+      {
+        "level": 9,
+        "hp": 2105,
+        "dps": 260,
+        "trainCost": 90,
+        "upgradeCost": 3704,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 295,
+        "minLabLevel": 9
+      },
+      {
+        "level": 10,
+        "hp": 2484,
+        "dps": 304,
+        "trainCost": 99,
+        "upgradeCost": 5630,
+        "upgradeResource": "DARK_ELIXIR",
+        "upgradeSeconds": 413,
+        "minLabLevel": 10
+      }
+    ]
+  }
+}
