@@ -776,7 +776,8 @@ class KingdomsScreen(
         starStrip(topMid.cx, topMid.y + 18f, b.stars, 22f, 6f)
         val mm = (b.timeRemaining / 60).toInt()
         val ss = (b.timeRemaining % 60).toInt()
-        s.text("${b.destructionPct}%   ·   %d:%02d".format(mm, ss), topMid.cx, topMid.y + 42f, 13.5f, KoWPalette.text, Weight.BOLD, Align.CENTER)
+        val clock = "%d:%02d".format(mm, ss)
+        s.text("${b.destructionPct}%   ·   $clock", topMid.cx, topMid.y + 42f, 13.5f, KoWPalette.text, Weight.BOLD, Align.CENTER)
 
         if (!showBattleSummary) {
             fantasyButton(Box(w - 134f, 12f, 122f, 44f), "End Battle", "red", "x", 13.5f) {

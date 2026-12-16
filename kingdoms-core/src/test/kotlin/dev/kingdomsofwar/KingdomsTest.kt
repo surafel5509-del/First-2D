@@ -140,37 +140,37 @@ class KingdomsTest {
         var state = BuildingSystem.createStarterKingdom(nowMs = now)
             .let { it.copy(wallet = it.wallet.copy(gold = 8000L, elixir = 8000L, gems = 500L)) }
 
-        // Find a valid 2x2 tile near town hall
+        // Find a valid 2x2 tile for a second Gold Storage (TH2 allows 2, starter has 1)
         var placed: ActionResult? = null
         outer@ for (tx in 6..24) for (ty in 6..24) {
-            if (KingdomMap.canPlace(BuildingType.GOLD_MINE, tx, ty, state.buildings, state.obstacles)) {
-                val r = BuildingSystem.place(state, BuildingType.GOLD_MINE, tx, ty, now)
+            if (KingdomMap.canPlace(BuildingType.GOLD_STORAGE, tx, ty, state.buildings, state.obstacles)) {
+                val r = BuildingSystem.place(state, BuildingType.GOLD_STORAGE, tx, ty, now)
                 if (r is ActionResult.Ok) { placed = r; break@outer }
             }
         }
-        assertTrue(placed is ActionResult.Ok, "Should place a Gold Mine on valid tile")
+        assertTrue(placed is ActionResult.Ok, "Should place a Gold Storage on valid tile")
         state = placed.state
-        val newMine = state.buildings.first { it.isUpgrading(now) }
+        val newStorage = state.buildings.first { it.isUpgrading(now) }
 
         // Rush with gems completes immediately
-        val rushed = BuildingSystem.rushWithGems(state, newMine.id, now)
+        val rushed = BuildingSystem.rushWithGems(state, newStorage.id, now)
         assertTrue(rushed is ActionResult.Ok)
         state = rushed.state
-        assertFalse(state.buildings.first { it.id == newMine.id }.isUpgrading(now))
+        assertFalse(state.buildings.first { it.id == newStorage.id }.isUpgrading(now))
 
         // Start upgrade to Lv.2
-        val up = BuildingSystem.startUpgrade(state, newMine.id, now)
+        val up = BuildingSystem.startUpgrade(state, newStorage.id, now)
         assertTrue(up is ActionResult.Ok)
         state = up.state
         val (fin, doneList) = BuildingSystem.finishCompleted(state, now + 3_600_000L)
         assertTrue(doneList.isNotEmpty())
-        assertEquals(2, fin.buildings.first { it.id == newMine.id }.level)
+        assertEquals(2, fin.buildings.first { it.id == newStorage.id }.level)
 
         // Move building to another valid spot
         var moved = false
         outer2@ for (tx in 6..24) for (ty in 6..24) {
-            if (KingdomMap.canPlace(BuildingType.GOLD_MINE, tx, ty, fin.buildings, fin.obstacles, ignoreBuildingId = newMine.id)) {
-                val mr = BuildingSystem.move(fin, newMine.id, tx, ty)
+            if (KingdomMap.canPlace(BuildingType.GOLD_STORAGE, tx, ty, fin.buildings, fin.obstacles, ignoreBuildingId = newStorage.id)) {
+                val mr = BuildingSystem.move(fin, newStorage.id, tx, ty)
                 assertTrue(mr is ActionResult.Ok)
                 moved = true
                 break@outer2
@@ -179,9 +179,9 @@ class KingdomsTest {
         assertTrue(moved)
 
         // Remove non-Town-Hall building refunds resources
-        val rem = BuildingSystem.removeBuilding(fin, newMine.id)
+        val rem = BuildingSystem.removeBuilding(fin, newStorage.id)
         assertTrue(rem is ActionResult.Ok)
-        assertNull(rem.state.buildings.find { it.id == newMine.id })
+        assertNull(rem.state.buildings.find { it.id == newStorage.id })
 
         // Cannot remove Town Hall
         val th = state.buildings.first { it.type == BuildingType.TOWN_HALL }
@@ -307,8 +307,9 @@ class KingdomsTest {
         assertEquals("SirTest", loaded.state.playerName)
 
         // Tamper with JSON balance inside the escaped payload string
-        val tampered = file.readText().replace(Regex("""\\"gold\\":\d+"""), """\\"gold\\":99999999""")
-        assertNotEquals(file.readText(), tampered, "Expected tamper regex to mutate gold balance")
+        val raw = file.readText()
+        val tampered = raw.replace("\\\"gold\\\":4500", "\\\"gold\\\":99999999")
+        assertNotEquals(raw, tampered, "Expected tamper replace to mutate gold balance")
         file.writeText(tampered)
         val badLoad = SaveSystem.loadFromFile(file, 50_000L)
         assertFalse(badLoad.integrityOk, "Tampered save must fail SHA-256 checksum")

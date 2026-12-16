@@ -44,7 +44,7 @@ object BuildingSystem {
             add(b(BuildingType.DARK_EXTRACTOR, 15, 22, 1))
             // Military
             add(b(BuildingType.BARRACKS, 11, 20, 2))
-            add(b(BuildingType.ARMY_CAMP, 20, 21, 1))
+            add(b(BuildingType.ARMY_CAMP, 20, 21, 3))
             add(b(BuildingType.TRAINING_CENTER, 19, 9, 1))
             // Defenses
             add(b(BuildingType.CANNON, 12, 12, 1))
