@@ -38,7 +38,8 @@ class Studio(internal val host: StudioHost, internal val store: ProjectStore, re
     private var failed = false
     private var busy = false
     private var transfer: String? = null
-    private var notice = ""
+    internal var notice = ""
+        private set
     private var noticeUntil = 0L
 
     init { load(restoreProject) }
@@ -172,6 +173,7 @@ class Studio(internal val host: StudioHost, internal val store: ProjectStore, re
 
     internal fun delete(value: Project) {
         dialog = null
+        host.setText("save.${value.id}", null)
         disk({ store.delete(value) }) { projects = projects.filterNot { it.id == value.id } }
     }
 

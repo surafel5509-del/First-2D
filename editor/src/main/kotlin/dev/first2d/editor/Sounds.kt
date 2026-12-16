@@ -1,5 +1,6 @@
 package dev.first2d.editor
 
+import dev.first2d.engine.audio.Bus
 import dev.first2d.engine.core.Box
 import dev.first2d.engine.render.*
 import dev.first2d.projects.SoundAsset
@@ -54,13 +55,12 @@ private fun Workspace.soundRow(ui: Ui, sound: SoundAsset, row: Box) = with(ui) {
     tool(play, if (pause) "pause" else "play", if (pause) "Pause audio" else "Play audio", active) {
         when {
             !active -> {
-                stopSound(); audition = sound.id
-                audio.play(sound.path(session.project.id), sound.volume, false) {
-                    audition = null; studio.host.redraw()
-                }
+                stopSound()
+                audition = sound.id
+                auditionVoice = audio.start(sound.path(session.project.id), sound.volume, Bus.UI) { auditionEnded(sound.id) }
             }
-            pause -> { audio.pause(); pausedAudio = true }
-            else -> { audio.resume(); pausedAudio = false }
+            pause -> { auditionVoice?.pause(); pausedAudio = true }
+            else -> { auditionVoice?.resume(); pausedAudio = false }
         }
     }
     if (active) tool(play.translate(48f, 0f), "square", "Stop audio", size = 17f) { stopSound() }
@@ -75,7 +75,7 @@ private fun Workspace.soundRow(ui: Ui, sound: SoundAsset, row: Box) = with(ui) {
             if (adjusted == null || adjusted !in 0..100) studio.inform("Enter a volume from 0 to 100.")
             else {
                 session.updateSound(sound.copy(volume = adjusted / 100f))
-                if (active) audio.volume(adjusted / 100f)
+                auditionVoice?.volume(adjusted / 100f)
             }
         }
     }

@@ -1,0 +1,295 @@
+{
+  "images": [],
+  "sounds": [],
+  "format": 2,
+  "name": "Tank Command",
+  "scenes": [{
+    "world": {
+      "topDown": true,
+      "tankShooter": true,
+      "gravity": 1600,
+      "width": 1920,
+      "follow": true,
+      "speed": 230,
+      "height": 1080,
+      "jump": 680
+    },
+    "backdrop": "RIDGE",
+    "objects": [
+      {
+        "transform": {
+          "rotation": 0,
+          "x": 1750,
+          "width": 82,
+          "y": 540,
+          "height": 82
+        },
+        "visible": true,
+        "role": "GOAL",
+        "name": "Command Base",
+        "sprite": {
+          "opacity": 1,
+          "key": "tank_base"
+        },
+        "id": "3f7fb13e-8902-4988-bca9-1aaa2f4b2ada",
+        "layer": "FRONT"
+      },
+      {
+        "transform": {
+          "rotation": 90,
+          "x": 150,
+          "width": 62,
+          "y": 540,
+          "height": 62
+        },
+        "visible": true,
+        "role": "PLAYER",
+        "name": "Blue Tank",
+        "sprite": {
+          "opacity": 1,
+          "key": "tank_blue"
+        },
+        "id": "a24dfb50-3302-454e-9142-8e98ea582844",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 210,
+          "x": 600,
+          "width": 62,
+          "y": 260,
+          "height": 62
+        },
+        "visible": true,
+        "role": "HAZARD",
+        "name": "Raider Alpha",
+        "sprite": {
+          "opacity": 1,
+          "key": "tank_red"
+        },
+        "id": "a436500d-0698-4fce-b5b3-e0d1be0ed1be",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 330,
+          "x": 900,
+          "width": 62,
+          "y": 800,
+          "height": 62
+        },
+        "visible": true,
+        "role": "HAZARD",
+        "name": "Raider Bravo",
+        "sprite": {
+          "opacity": 1,
+          "key": "tank_red"
+        },
+        "id": "82021ebd-ed8a-4188-b123-ec5791b1ceee",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 180,
+          "x": 1260,
+          "width": 62,
+          "y": 300,
+          "height": 62
+        },
+        "visible": true,
+        "role": "HAZARD",
+        "name": "Raider Charlie",
+        "sprite": {
+          "opacity": 1,
+          "key": "tank_red"
+        },
+        "id": "97f0c254-3318-4f99-bbcb-720a9e951853",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 270,
+          "x": 1480,
+          "width": 62,
+          "y": 770,
+          "height": 62
+        },
+        "visible": true,
+        "role": "HAZARD",
+        "name": "Raider Delta",
+        "sprite": {
+          "opacity": 1,
+          "key": "tank_red"
+        },
+        "id": "f9014d51-a5b0-45d7-aa52-1c0b50017a8a",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 0,
+          "x": 460,
+          "width": 150,
+          "y": 380,
+          "height": 48
+        },
+        "visible": true,
+        "role": "BLOCK",
+        "name": "North Bunker",
+        "sprite": {
+          "opacity": 1,
+          "key": "brick"
+        },
+        "id": "ff647ee4-adaa-4a2d-8ff8-ebc981e11ba1",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 0,
+          "x": 460,
+          "width": 150,
+          "y": 700,
+          "height": 48
+        },
+        "visible": true,
+        "role": "BLOCK",
+        "name": "South Bunker",
+        "sprite": {
+          "opacity": 1,
+          "key": "brick"
+        },
+        "id": "a3175436-4c2d-4625-a5bb-d18610482f39",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 90,
+          "x": 940,
+          "width": 170,
+          "y": 540,
+          "height": 48
+        },
+        "visible": true,
+        "role": "BLOCK",
+        "name": "Central Bunker",
+        "sprite": {
+          "opacity": 1,
+          "key": "brick"
+        },
+        "id": "7abb33e2-1ae9-467f-bb52-0784f92ec2ce",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 0,
+          "x": 1330,
+          "width": 150,
+          "y": 600,
+          "height": 48
+        },
+        "visible": true,
+        "role": "BLOCK",
+        "name": "East Bunker",
+        "sprite": {
+          "opacity": 1,
+          "key": "brick"
+        },
+        "id": "32dba792-27c1-45f1-9254-79e5c38ef997",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 0,
+          "x": 740,
+          "width": 40,
+          "y": 520,
+          "height": 40
+        },
+        "visible": true,
+        "role": "PICKUP",
+        "name": "Ammo Cache",
+        "sprite": {
+          "opacity": 1,
+          "key": "gem"
+        },
+        "id": "8fff01aa-250d-41ab-b67a-3108db533eb0",
+        "layer": "MAIN"
+      },
+      {
+        "transform": {
+          "rotation": 0,
+          "x": 1120,
+          "width": 40,
+          "y": 850,
+          "height": 64
+        },
+        "visible": true,
+        "role": "BEACON",
+        "name": "Signal Beacon",
+        "sprite": {
+          "opacity": 1,
+          "key": "beacon"
+        },
+        "id": "55686a46-508c-4faa-a08a-104d88d450c3",
+        "layer": "MAIN"
+      }
+    ],
+    "name": "Operation Sandstorm",
+    "lua": "-- Tank Command mission script. Core movement, hostiles, shell collisions and lives are built in.\nfunction on_start()\n    game.message(\"Clear four raiders, then reach the command base\")\n    game.log(\"Tank Command mission started\")\nend\n\nfunction on_update(dt)\n    -- Extend this scene with game.position, game.move, and game.set_visible.\nend",
+    "ambient": 0.6399999856948853,
+    "id": "322c1736-5378-4bf3-a017-3b24f66764cd",
+    "lights": [
+      {
+        "intensity": 0.7200000286102295,
+        "color": -11359489,
+        "x": 150,
+        "y": 540,
+        "radius": 300
+      },
+      {
+        "intensity": 0.8600000143051147,
+        "color": -19620,
+        "x": 1750,
+        "y": 540,
+        "radius": 350
+      },
+      {
+        "intensity": 0.36000001430511475,
+        "color": -40373,
+        "x": 940,
+        "y": 540,
+        "radius": 220
+      }
+    ],
+    "script": [
+      {
+        "condition": "ALWAYS",
+        "action": "LEFT",
+        "event": "LEFT"
+      },
+      {
+        "condition": "ALWAYS",
+        "action": "RIGHT",
+        "event": "RIGHT"
+      },
+      {
+        "condition": "ALWAYS",
+        "action": "JUMP",
+        "event": "JUMP"
+      },
+      {
+        "condition": "ALWAYS",
+        "action": "COLLECT",
+        "event": "PICKUP"
+      },
+      {
+        "condition": "ALL",
+        "action": "NEXT",
+        "event": "EXIT"
+      }
+    ]
+  }],
+  "modified": 1797402994102,
+  "active": "322c1736-5378-4bf3-a017-3b24f66764cd",
+  "id": "1b3bbd18-24ff-4d85-a87f-ca376c02e623",
+  "prefabs": []
+}

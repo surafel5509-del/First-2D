@@ -1,5 +1,6 @@
 package dev.first2d.editor.scene
 
+import dev.first2d.engine.behaviour.Behaviour
 import dev.first2d.engine.core.Point
 import dev.first2d.engine.scene.*
 import dev.first2d.engine.script.Link
@@ -39,6 +40,26 @@ internal class EditSession(initial: Project, private val changed: (Project) -> U
         commit(project.replace(scene.copy(objects = scene.objects.map { if (it.id == next.id) next else it })))
     }
 
+    /** Replaces every behaviour of the selected object. The scene rejects duplicates and bad data. */
+    fun behaviours(next: List<Behaviour>) { selected?.let { update(it.copy(behaviours = next)) } }
+
+    /**
+     * Attaches the selected object to [id], or makes it a root when null. The object stays exactly
+     * where it appears: its transform becomes an offset from the new parent's pivot.
+     */
+    fun parent(id: String?) {
+        val obj = selected ?: return
+        val candidate = id?.let { scene.objectById(it) }
+        require(scene.canParent(obj, candidate)) { "An object cannot be parented to itself or to its own children." }
+        require(candidate == null || obj.role != Role.PLAYER) { "The Player must be a root object." }
+        val world = scene.worldPose(obj)
+        val local = candidate?.let { scene.worldPose(it) }?.let { parent ->
+            val offset = (world.position - parent.position).rotated(-parent.rotation)
+            world.copy(x = offset.x, y = offset.y, rotation = normalizeRotation(world.rotation - parent.rotation))
+        } ?: world
+        update(obj.copy(parentId = id, transform = local))
+    }
+
     fun add(item: SpriteItem, at: Point) {
         val role = if (item.role == Role.PLAYER && scene.objects.any { it.role == Role.PLAYER }) Role.DECOR else item.role
         val sprite = if (item.key == "pilot") pilot else Sprite(item.key)
@@ -57,17 +78,23 @@ internal class EditSession(initial: Project, private val changed: (Project) -> U
     fun duplicate() {
         val obj = selected ?: return
         val t = obj.transform
-        val moved = t.copy(x = (t.x + 32).coerceAtMost(scene.world.bounds.w), y = (t.y + 32).coerceAtMost(scene.world.bounds.h))
+        // A child stays under the same parent, so its offset is simply shifted inside that parent.
+        val moved = if (obj.parentId == null) t.copy(x = (t.x + 32).coerceAtMost(scene.world.bounds.w), y = (t.y + 32).coerceAtMost(scene.world.bounds.h))
+            else t.copy(x = t.x + 32, y = t.y + 32)
         insert(obj.copy(id = UUID.randomUUID().toString(), name = uniqueName(obj.name), transform = moved,
             role = if (obj.role == Role.PLAYER) Role.DECOR else obj.role))
     }
     fun remove() {
         val obj = selected ?: return
-        commit(project.replace(scene.copy(objects = scene.objects - obj,
+        // Children keep their place on screen: they become roots at their current world placement.
+        val orphans = scene.objects.filter { it.parentId == obj.id }.associate { it.id to scene.worldPose(it) }
+        commit(project.replace(scene.copy(
+            objects = scene.objects.filter { it.id != obj.id }.map { orphans[it.id]?.let { pose -> it.copy(parentId = null, transform = pose) } ?: it },
             signals = scene.signals.filterNot { it.refersTo(obj.id) })), null)
     }
     fun role(newRole: Role) {
         val obj = selected ?: return
+        require(newRole != Role.PLAYER || obj.parentId == null) { "The Player must be a root object. Detach it from its parent first." }
         val changed = scene.objects.map {
             when {
                 it.id == obj.id -> it.copy(role = newRole)
@@ -85,7 +112,7 @@ internal class EditSession(initial: Project, private val changed: (Project) -> U
     fun makePrefab(name: String) {
         val obj = selected ?: return
         require(project.prefabs.none { it.name.equals(name, true) }) { "A prefab with that name already exists." }
-        val recipe = Prefab(name, obj.copy(prefabId = null))
+        val recipe = Prefab(name, obj.asPrototype())
         val linked = obj.copy(prefabId = recipe.id)
         val edited = scene.copy(objects = scene.objects.map { if (it.id == obj.id) linked else it })
         commit(project.copy(prefabs = project.prefabs + recipe).replace(edited))
@@ -114,7 +141,7 @@ internal class EditSession(initial: Project, private val changed: (Project) -> U
     fun publish(recipe: Prefab) {
         val obj = selected ?: return
         require(obj.prefabId == recipe.id)
-        val next = recipe.copy(prototype = obj.copy(prefabId = null))
+        val next = recipe.copy(prototype = obj.asPrototype())
         val scenes = project.scenes.map { level ->
             val objects = level.objects.map { if (it.prefabId == recipe.id) next.synchronize(it) else it }
             require(objects.count { it.role == Role.PLAYER } <= 1) { "${level.name} would have two players." }

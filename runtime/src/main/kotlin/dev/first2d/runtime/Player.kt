@@ -5,34 +5,56 @@ import dev.first2d.engine.core.Box
 import dev.first2d.engine.core.Game
 import dev.first2d.engine.input.Button
 import dev.first2d.engine.render.*
+import dev.first2d.engine.scene.GameObject
+import dev.first2d.engine.scene.Layer
 import dev.first2d.engine.scene.Role
 import dev.first2d.projects.Project
 import dev.first2d.projects.spritePath
 
-/** Identical game HUD, renderer and simulation for preview and exported games. */
-class Player(project: Project, output: AudioOutput, private val editor: Boolean, private val exit: () -> Unit) {
+/**
+ * Identical game HUD, renderer and simulation for preview and exported games. [saved] is what the host
+ * last kept for this game; [persist] receives the whole save again after any frame in which the game wrote.
+ */
+class Player(project: Project, mixer: AudioMixer, private val editor: Boolean,
+    saved: String? = null, private val persist: (String) -> Unit = {}, private val exit: () -> Unit) {
     private val renderer = SceneRenderer(project::spritePath)
     private val exitLabel = if (editor) "Editor" else "Exit"
     private val camera = Camera2D()
     private val debugger = if (editor) Debugger() else null
-    val game = Game(project.scenes, if (editor) project.scenes.indexOf(project.scene) else 0, Soundtrack(project, output))
+    val game = Game(project.scenes, if (editor) project.scenes.indexOf(project.scene) else 0, Soundtrack(project, mixer), saved)
 
-    fun draw(ui: Ui) = with(ui) {
+    /** Presents one frame, then keeps what the last step saved: the frame that shows a change is the one that stores it. */
+    fun draw(ui: Ui) { present(ui); flushSave() }
+
+    /** Hands [persist] the whole save, once per change. Hosts call it again before the game leaves memory. */
+    fun flushSave() { if (game.save.modified) persist(game.saved()) }
+
+    /** Empties the save, in the running game and wherever the host keeps it. */
+    fun resetSave() { game.save.clear(); flushSave() }
+
+    private fun present(ui: Ui) = with(ui) {
         camera.view = screen
-        val window = game.window
+        // Between two fixed steps, the view and every object are blended towards the step in progress.
+        val alpha = game.alpha
+        val window = game.windowAt(alpha)
         camera.frame(window)
         val stage = camera.screen(window)
+        val shadowed = game.scene.world.shadows
+        val casters = ArrayList<GameObject>()
         var missing = false
         var drawn = 0
         s.clipped(stage) {
             renderer.sky(s, stage, game.scene, window)
             var terrainDrawn = false
             for (obj in game.renderObjects()) {
-                if (!terrainDrawn && obj.layer != dev.first2d.engine.scene.Layer.BACK) {
+                if (!terrainDrawn && obj.layer != Layer.BACK) {
                     if (!renderer.terrain(s, camera, game.scene.tiles, debugger?.outlineTiles == true)) missing = true
                     terrainDrawn = true
                 }
-                val visible = game.displayed(obj) ?: continue
+                val visible = game.displayed(obj, alpha) ?: continue
+                // Shadow casters follow their displayed poses and are not culled: a wall just outside
+                // the view still darkens a light at its edge.
+                if (shadowed && obj.role in CasterSet.CASTERS) casters += visible
                 if (!camera.sees(visible.transform)) continue
                 drawn++
                 val player = obj.role == Role.PLAYER
@@ -41,8 +63,9 @@ class Player(project: Project, output: AudioOutput, private val editor: Boolean,
                 debugger?.collider(s, camera, visible)
             }
             if (!terrainDrawn && !renderer.terrain(s, camera, game.scene.tiles, debugger?.outlineTiles == true)) missing = true
+            for ((pose, text) in game.texts()) renderer.drawText(s, camera, pose, text)
             game.particles.draw(s, camera)
-            renderer.lighting(s, camera, game.scene)
+            renderer.lighting(s, camera, game.scene, game.lights(), if (shadowed) CasterSet.of(casters) else CasterSet.EMPTY)
         }
         val pad = if (compact) 14f else 20f
         val box = Box(pad, pad, 114f, 44f)
@@ -122,7 +145,14 @@ class Player(project: Project, output: AudioOutput, private val editor: Boolean,
         val title = when { error != null -> "Cannot play scene"; complete -> "Game complete!"; else -> "Paused" }
         val info = error ?: if (complete) "${game.scene.name}   ·   ${game.score} of ${game.total} gems" else game.scene.name
         val area = modal(title, 546f, 209f) { if (error == null && !complete) game.resume() else exit() }
-        label(info, area.x + 24f, area.y + 88f, area.w - 48f, 16f, Theme.muted)
+        // Authors test a returning player against the save Play keeps for the project; this starts it over.
+        // It shares the info row, which narrows so the two never overlap.
+        val reset = if (editor && error == null && game.save.data.size > 0) Box(area.right - 177f, area.y + 73f, 153f, 30f) else null
+        label(info, area.x + 24f, area.y + 88f, area.w - 48f - (reset?.w ?: 0f), 16f, Theme.muted)
+        if (reset != null) {
+            s.text("Reset save data", reset.right, reset.cy, 13f, Theme.text, Weight.MEDIUM, Align.RIGHT)
+            controls.hit(reset, "Reset save data") { resetSave() }
+        }
         val edit = Box(area.x + 24f, area.bottom - 73f, 137f, 47f)
         button(edit, exitLabel, "arrow-left") { exit() }
         if (error == null) {
@@ -136,12 +166,20 @@ class Player(project: Project, output: AudioOutput, private val editor: Boolean,
     }
 }
 
-private class Soundtrack(private val project: Project, private val output: AudioOutput) : GameAudio {
+/** Project sounds through the shared mixer: music loops on its own bus and survives scene loads. */
+private class Soundtrack(private val project: Project, private val mixer: AudioMixer) : GameAudio {
     override fun trigger(cue: Cue) {
         val asset = project.sounds.firstOrNull { it.cue == cue } ?: return
-        output.play(asset.path(project.id), asset.volume, cue == Cue.MUSIC)
+        val music = cue == Cue.MUSIC
+        mixer.start(asset.path(project.id), asset.volume, if (music) Bus.MUSIC else Bus.SFX, loop = music)
     }
-    override fun pause() = output.pause()
-    override fun resume() = output.resume()
-    override fun stop() = output.stop()
+    // A script names a sound as the Sounds library shows it; anything else is played as an asset key. Two imports
+    // may share a name and the library cannot rename either, so the first one answers.
+    override fun play(path: String, volume: Float) {
+        val named = project.sounds.firstOrNull { it.name == path }
+        mixer.play(named?.path(project.id) ?: path, volume)
+    }
+    override fun pause() = mixer.pause()
+    override fun resume() = mixer.resume()
+    override fun stop() = mixer.stop()
 }

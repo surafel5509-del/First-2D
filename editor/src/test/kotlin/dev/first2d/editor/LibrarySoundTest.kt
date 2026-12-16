@@ -12,6 +12,6 @@ class LibrarySoundTest {
         assertEquals(SoundPreset.EVENING, track.preset); assertEquals(Cue.MUSIC, track.cue)
         assertEquals(track, store.duplicate(project, "Copy").sounds.single())
         assertTrue(surface.assets.resolve(track.path(project.id)).isFile)
-        tap("Close"); tap("Play"); assertEquals("play:true:0.48", audio.events.last())
+        tap("Close"); tap("Play"); assertEquals(listOf("voice:true", "volume:0.48"), output.events.takeLast(2))
     } }
 }

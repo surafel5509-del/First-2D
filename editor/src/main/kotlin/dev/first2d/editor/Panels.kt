@@ -2,6 +2,12 @@ package dev.first2d.editor
 
 import dev.first2d.editor.scene.AnimationDraft
 import dev.first2d.editor.scene.normalize
+import dev.first2d.engine.behaviour.Behaviour
+import dev.first2d.engine.behaviour.Chase
+import dev.first2d.engine.behaviour.Light
+import dev.first2d.engine.behaviour.Patrol
+import dev.first2d.engine.behaviour.RigidBody
+import dev.first2d.engine.behaviour.Text
 import dev.first2d.engine.core.Box
 import dev.first2d.engine.render.*
 import dev.first2d.engine.scene.*
@@ -26,9 +32,16 @@ internal fun Workspace.hierarchyPanel(ui: Ui, area: Box) = with(ui) {
             |end
             |
             |function on_update(dt)
-            |    -- Use game.position(id), game.move(id, dx, dy),
-            |    -- game.set_position(id, x, y), game.set_visible(id, bool),
-            |    -- game.message(text), and game.log(text).
+            |    -- Objects: game.id(name) is an object's id. game.position(id), game.move(id, dx, dy),
+            |    -- game.set_position(id, x, y), game.rotation(id), game.set_rotation(id, degrees),
+            |    -- game.set_visible(id, bool), game.instantiate(id, x, y), game.destroy(id).
+            |    -- Physics: game.velocity(id), game.set_velocity(id, vx, vy), game.apply_force(id, fx, fy),
+            |    -- game.apply_impulse(id, ix, iy), game.ray(x1, y1, x2, y2), game.path(x1, y1, x2, y2).
+            |    -- Camera: game.camera_shake(strength, seconds), game.camera_zoom(level, seconds).
+            |    -- Flow: game.message(text), game.sound(path, volume), game.burst(kind, x, y, amount),
+            |    -- game.after(seconds, fn), game.every(seconds, fn), game.on_enter(id, fn), game.on_leave(id, fn),
+            |    -- game.tween(id, "x", to, seconds).
+            |    -- State: game.time(), game.score(), game.player(), save.set_number(k, v), save.number(k).
             |end""".trimMargin()
         studio.host.editCode("Scene Lua script", session.scene.luaScript.ifEmpty { starter }) { source ->
             try {
@@ -67,7 +80,7 @@ internal fun Workspace.hierarchyPanel(ui: Ui, area: Box) = with(ui) {
     val filtered = scene.drawOrder().asReversed().filter { obj ->
         hierarchyFilter.isBlank() || obj.name.contains(hierarchyFilter, true) || obj.layer.title.contains(hierarchyFilter, true) || obj.role.name.contains(hierarchyFilter, true)
     }
-    val layers = filtered.groupBy { it.layer }
+    val layers = filtered.groupBy { it.layer }.mapValues { nest(it.value) }
     val rows = layers.filterKeys { it !in folders }.values.sumOf { it.size }
     if (layers.isEmpty()) s.text("No objects", list.cx, list.y + 32f, 15f, Theme.muted, align = Align.CENTER)
     scrollable(list, hierarchyScroll, layers.size * 36f + rows * row + 6f) { origin ->
@@ -80,10 +93,14 @@ internal fun Workspace.hierarchyPanel(ui: Ui, area: Box) = with(ui) {
             y += title.h
             if (layer in folders) continue
             for (obj in objects) {
-                val item = Box(area.x + 6f, y, area.w - 14f, row)
+                // Children sit under their parent, one step in per generation.
+                val depth = scene.depthOf(obj).coerceAtMost(6)
+                val indent = 14f * depth
+                val item = Box(area.x + 6f + indent, y, area.w - 14f - indent, row)
                 y += row
                 if (item.bottom <= list.y || item.y >= list.bottom) continue
                 val active = obj.id == session.selected?.id
+                if (depth > 0) s.line(item.x - 7f, item.y, item.x - 7f, item.bottom, Theme.border)
                 if (active) s.rect(item, Theme.active, 7f)
                 session.project.spritePath(obj.sprite.key)?.let {
                     thumbnail(s, it, obj, item.copy(x = item.x + 12f, w = 26f).centered(25f))
@@ -93,7 +110,7 @@ internal fun Workspace.hierarchyPanel(ui: Ui, area: Box) = with(ui) {
                 feedback(item)
                 controls.hit(item, "Select ${obj.name}") {
                     session.select(obj.id); inspectorScroll.reset()
-                    if (obj.transform.bounds.center !in viewport.camera.visible) viewport.camera.centerOn(obj.transform.bounds.center)
+                    if (scene.worldPose(obj).bounds.center !in viewport.camera.visible) viewport.camera.centerOn(scene.worldPose(obj).bounds.center)
                     if (w < 920f) { hierarchy = false; inspector = true }
                 }
                 tool(item.copy(x = item.right - 36f, w = 36f), if (obj.visible) "eye" else "eye-off",
@@ -103,6 +120,19 @@ internal fun Workspace.hierarchyPanel(ui: Ui, area: Box) = with(ui) {
             }
         }
     }
+}
+
+/** Front-most first, every object directly followed by its children, so the list reads like the scene. */
+private fun nest(objects: List<GameObject>): List<GameObject> {
+    val ids: Set<String?> = objects.map { it.parentId }.toSet()
+    val children = objects.filter { it.parentId != null && it.parentId in ids }.groupBy { it.parentId!! }
+    val out = ArrayList<GameObject>(objects.size)
+    fun visit(obj: GameObject, depth: Int) {
+        out += obj
+        if (depth < MAX_HIERARCHY_DEPTH) children[obj.id]?.forEach { visit(it, depth + 1) }
+    }
+    objects.filter { it.parentId == null || it.parentId !in ids }.forEach { visit(it, 0) }
+    return out
 }
 
 internal fun Workspace.inspectorPanel(ui: Ui, area: Box) = with(ui) {
@@ -126,7 +156,7 @@ internal fun Workspace.inspectorPanel(ui: Ui, area: Box) = with(ui) {
     tool(trash, "trash-2", "Delete object", size = 18f) { session.remove() }
     val list = Box(area.x, area.y + 49f, area.w, area.h - 49f)
     s.line(area.x, list.y, area.right, list.y, Theme.border)
-    scrollable(list, inspectorScroll, 430f) { top ->
+    scrollable(list, inspectorScroll, 524f + (session.selected?.behaviours?.size ?: 0) * 50f) { top ->
         val left = area.x + 14f
         val span = area.w - 28f
         val name = Box(left, top + 7f, span, 48f)
@@ -185,7 +215,48 @@ internal fun Workspace.inspectorPanel(ui: Ui, area: Box) = with(ui) {
         val button = Box(left, top + 365f, col, 43f)
         button(button, "Front", "arrow-up", font = 14f) { session.reorder(true) }
         button(button.translate(col + 8f, 0f), "Back", "arrow-down", font = 14f) { session.reorder(false) }
+        val parent = session.scene.parentOf(obj)
+        option(top + 418f, "Parent", parent?.name ?: "None", Sheet.PARENT)
+        // Attached behaviours: each row opens its editor; the plus offers the kinds not yet attached.
+        val section = top + 476f
+        s.text("Behaviours", left, section, 14f, Theme.muted, Weight.MEDIUM)
+        tool(Box(area.right - 54f, section - 24f, 40f, 40f), "plus", "Add behaviour", size = 18f) { sheet = Sheet.BEHAVIOUR }
+        var y = section + 18f
+        for (behaviour in obj.behaviours) {
+            val item = Box(left, y, span, 46f)
+            y += 50f
+            s.rect(item, Theme.bg, 7f)
+            icon(BehaviourKind.of(behaviour)?.icon ?: "component", item.copy(x = item.x + 2f, w = 34f), Theme.accent, 17f)
+            label(behaviour.title, item.x + 38f, item.cy - 9f, span - 78f, 14f, Theme.text, Weight.MEDIUM)
+            label(summary(behaviour), item.x + 38f, item.cy + 9f, span - 78f, 12.5f, Theme.muted)
+            feedback(item)
+            controls.hit(item.copy(w = item.w - 40f), "Edit ${behaviour.title}") {
+                behaviourDraft = behaviour; behaviourReturn = null; sheet = Sheet.BEHAVIOUR_EDIT
+            }
+            tool(item.copy(x = item.right - 42f, y = item.y + 3f, w = 40f, h = 40f), "trash-2", "Remove ${behaviour.title}", size = 16f) {
+                removeBehaviour(behaviour)
+            }
+        }
+        if (obj.behaviours.isEmpty()) label("Text, physics, light, patrol or chase.", left, y + 12f, span, 13f, Theme.muted)
     }
+}
+
+/** Detaches every behaviour of [kind] from the selected object; an object carries each kind at most once. */
+internal fun Workspace.removeBehaviour(kind: BehaviourKind) {
+    val obj = session.selected ?: return
+    try { session.behaviours(obj.behaviours.filterNot(kind::owns)) }
+    catch (error: IllegalArgumentException) { studio.inform(error.message ?: "Cannot remove this behaviour.") }
+}
+
+internal fun Workspace.removeBehaviour(behaviour: Behaviour) { BehaviourKind.of(behaviour)?.let { removeBehaviour(it) } }
+
+/** One line under a behaviour's name in the Inspector. */
+internal fun summary(behaviour: Behaviour): String = when (behaviour) {
+    is Text -> behaviour.value.ifEmpty { "Empty" }
+    is RigidBody -> "${behaviour.type.title} ${behaviour.shape.title.lowercase()}" + if (behaviour.sensor) " · sensor" else ""
+    is Light -> "Radius ${behaviour.radius.toInt()}"
+    is Patrol -> "${behaviour.waypoints.size} waypoint${if (behaviour.waypoints.size == 1) "" else "s"} · ${behaviour.speed.toInt()} u/s"
+    is Chase -> "Range ${behaviour.radius.toInt()} · ${behaviour.speed.toInt()} u/s"
 }
 
 internal fun thumbnail(s: Surface, image: String, obj: GameObject, dest: Box) {

@@ -50,7 +50,7 @@ internal fun Studio.drawDialog(ui: Ui, state: Dialog) = with(ui) {
                 button(choice, "$size", primary = prefs.spacing == size) { prefs.spacing = size }
             }
             s.line(area.x, area.bottom - 50f, area.right, area.bottom - 50f, Theme.border)
-            s.text("First2D   ·   0.2.0", area.x, area.bottom - 12f, 15f, Theme.muted)
+            s.text("First2D   ·   1.0.0", area.x, area.bottom - 12f, 15f, Theme.muted)
         }
         Dialog.Help -> {
             val area = modal("Getting started", 604f, 435f, ::close)
@@ -61,6 +61,9 @@ internal fun Studio.drawDialog(ui: Ui, state: Dialog) = with(ui) {
                 "film" to ("Animate a sprite" to "Select an object and tap the film icon in Inspector."),
                 "music" to ("Give it sound" to "In Assets → Audio, assign each track to a cue."),
                 "workflow" to ("Connect your logic" to "Use Logic to link an event, condition and action."),
+                "component" to ("Add behaviours" to "In Inspector, tap + under Behaviours: text, light, physics."),
+                "link-2" to ("Build a hierarchy" to "Set an object's Parent in Inspector. Children follow it."),
+                "earth" to ("Direct the camera" to "World → Camera sets a dead zone, look-ahead, smoothing."),
                 "play" to ("Play" to "Move and jump. Collect both gems and reach the flag."),
                 "package" to ("Export a game" to "Each scene needs a Player. The first scene plays first."),
                 "save" to ("Keep your work safe" to "Projects autosave locally. Uninstalling deletes them."),

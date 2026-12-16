@@ -93,13 +93,17 @@ internal fun Workspace.showSheet(ui: Ui, state: Sheet) = with(ui) {
             Role.entries.forEachIndexed { i, role ->
                 val box = Box(area.x + 22f + (i % 3) * width, area.y + 70f + (i / 3) * 68f, width - 9f, 58f)
                 button(box, role.title, primary = session.selected?.role == role, font = 15f) {
-                    session.role(role); close()
+                    try { session.role(role); close() }
+                    catch (error: IllegalArgumentException) { studio.inform(error.message ?: "Cannot use that role here.") }
                 }
             }
         }
         Sheet.LAYER -> choose(ui, "Layer", Layer.entries, session.selected?.layer, { it.title }) { layer ->
             session.selected?.let { session.update(it.copy(layer = layer)) }
         }
+        Sheet.PARENT -> parentPicker(ui)
+        Sheet.BEHAVIOUR -> addBehaviour(ui)
+        Sheet.BEHAVIOUR_EDIT -> behaviourEditor(ui)
     }
 }
 

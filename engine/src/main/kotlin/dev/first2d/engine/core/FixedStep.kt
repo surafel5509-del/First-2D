@@ -6,6 +6,8 @@ class FixedStep(private val update: (Float) -> Unit) {
     private var remaining = 0L
 
     fun reset() { previous = null; remaining = 0 }
+    /** Fraction of the next fixed step already elapsed; hosts interpolate rendering with it. */
+    val alpha: Float get() = if (previous == null) 1f else remaining / 1_000_000_000f
     fun frame(nowNanos: Long, divisor: Int = 1) {
         require(divisor in 1..4)
         val last = previous

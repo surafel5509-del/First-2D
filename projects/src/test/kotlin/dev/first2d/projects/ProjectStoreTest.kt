@@ -12,7 +12,7 @@ class ProjectStoreTest {
 
     @Test fun deletingAllProjectsDoesNotReinstallExamples() {
         val samples = store.load().projects
-        assertEquals(listOf("Forest Quest", "Neon Dash", "Sky Islands"), samples.map { it.name })
+        assertEquals(listOf("Forest Quest", "Neon Dash", "Sky Islands", "Lantern Grove"), samples.map { it.name })
         samples.forEach(store::delete)
         assertTrue(ProjectStore(root).load().projects.isEmpty())
     }
@@ -45,7 +45,7 @@ class ProjectStoreTest {
         future.writeText("{\"format\":99}")
         val library = store.load()
         assertEquals(2, library.failures.size)
-        assertEquals(listOf(initial[2]), library.projects)
+        assertEquals(initial.drop(2), library.projects)
         assertEquals("{\"format\":99}", future.readText())
         assertEquals("{", bad.readText())
     }
@@ -66,7 +66,7 @@ class ProjectStoreTest {
         assertEquals("dev.first2d.forestquest", project.config?.packageId)
         val edited = project.copy(name = "Forest v2")
         store.save(edited)
-        assertEquals(2, org.json.JSONObject(doc.readText()).getInt("format"))
+        assertEquals(3, org.json.JSONObject(doc.readText()).getInt("format"))
         assertEquals(edited, store.load().projects.single())
     }
 

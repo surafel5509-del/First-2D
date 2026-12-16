@@ -36,6 +36,7 @@ fun validateGame(project: Project): GameConfig {
     for (scene in project.scenes) {
         val player = scene.objects.singleOrNull { it.visible && it.role == Role.PLAYER }
         require(player != null) { "${scene.name}: add one visible Player." }
+        require(player.parentId == null) { "${scene.name}: the Player must be a root object. Detach it from its parent." }
         require(player.transform.width <= scene.world.bounds.w && player.transform.height <= scene.world.bounds.h) { "${scene.name}: Player is too large." }
         scene.signalError(project.scenes)?.let { throw IllegalArgumentException("${scene.name}: $it") }
         try { LuaScriptRuntime.validate(scene.luaScript) }

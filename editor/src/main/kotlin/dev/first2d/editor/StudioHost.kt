@@ -8,7 +8,7 @@ import java.io.OutputStream
 
 /** The platform owns the event loop and native keyboard. Callbacks always return on the UI thread. */
 interface StudioHost {
-    val audio: dev.first2d.engine.audio.AudioOutput
+    val audio: dev.first2d.engine.audio.AudioMixer
     fun pickSound(complete: (Result<dev.first2d.projects.ImportedSound>?) -> Unit)
     fun redraw(delayMillis: Long = 0)
     fun <T> disk(task: () -> T, complete: (Result<T>) -> Unit)
@@ -21,6 +21,10 @@ interface StudioHost {
     fun buildApk(project: Project, progress: (BuildStep) -> Unit, complete: (Result<String>?) -> Unit)
     fun preference(key: String, fallback: Int): Int
     fun setPreference(key: String, value: Int)
+    /** Stored text, or null when [key] holds nothing. */
+    fun text(key: String): String?
+    /** Keeps [value] under [key]; null removes it. */
+    fun setText(key: String, value: String?)
 }
 
 internal class Preferences(private val host: StudioHost) {

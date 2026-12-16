@@ -4,6 +4,8 @@ import dev.first2d.editor.scene.AnimationDraft
 import dev.first2d.editor.scene.EditSession
 import dev.first2d.editor.scene.Viewport
 import dev.first2d.editor.scene.TileBrush
+import dev.first2d.engine.audio.AudioVoice
+import dev.first2d.engine.behaviour.Behaviour
 import dev.first2d.engine.core.Box
 import dev.first2d.engine.render.*
 import dev.first2d.engine.scene.Layer
@@ -13,12 +15,18 @@ import dev.first2d.runtime.*
 
 internal enum class Sheet {
     PREFAB, PREFABS, COMPONENTS, WORLD, SCENES, BACKDROP, DELETE_SCENE, ADD, ROLE, LAYER, SAVE_FAILURE, ASSETS, DELETE_IMAGE,
-    EXPORT, ICON, ORIENTATION, ANIMATION, AUDIO, CUE, SOUNDS, LOGIC, CONNECT, SIGNALS, SIGNAL_LINK, SIGNAL_PICK, LIGHTING
+    EXPORT, ICON, ORIENTATION, ANIMATION, AUDIO, CUE, SOUNDS, LOGIC, CONNECT, SIGNALS, SIGNAL_LINK, SIGNAL_PICK, LIGHTING,
+    PARENT, BEHAVIOUR, BEHAVIOUR_EDIT
 }
 
 internal class Workspace(val studio: Studio, initial: Project) {
     val session = EditSession(initial, ::save)
     var worldDraft = initial.scene.world
+    var worldTab = WorldTab.LEVEL
+    /** Working copy shown in the behaviour editor; it becomes an edit only on Apply. */
+    var behaviourDraft: Behaviour? = null
+    /** Where Back goes from the behaviour editor: the chooser when one was opened, otherwise out of the sheet. */
+    var behaviourReturn: Sheet? = null
     val build = ExportForm()
     val wiring = Wiring()
     var signal = SignalDraft()
@@ -46,7 +54,16 @@ internal class Workspace(val studio: Studio, initial: Project) {
             field = value
             sheetScroll.reset()
         }
-    fun stopSound() { audition = null; pausedAudio = false; studio.host.audio.stop() }
+    /** The mixer voice sounding in the audio sheet; it rides the interface bus, like every editor sound. */
+    var auditionVoice: AudioVoice? = null
+    fun stopSound() { audition = null; pausedAudio = false; auditionVoice?.let(studio.host.audio::stop); auditionVoice = null }
+
+    /** The audition finished on its own: drop its highlight and leave the rest of the editor's sound alone. */
+    fun auditionEnded(id: String) {
+        if (audition != id) return
+        audition = null; pausedAudio = false; auditionVoice = null
+        studio.host.redraw()
+    }
     var preview: Player? = null
     var hierarchy = true
     var inspector = true
@@ -73,7 +90,9 @@ internal class Workspace(val studio: Studio, initial: Project) {
         }
     }
 
-    private fun stopGame() { preview = null; studio.host.audio.stop() }
+    /** Where Play keeps this project's save. It belongs to the game, not the project: backups and exports never carry it. */
+    private val saveKey get() = "save.${session.project.id}"
+    private fun stopGame() { preview?.flushSave(); preview = null; studio.host.audio.stop() }
     fun retry() { sheet = null; save(session.project) }
     fun consumeBack(): Boolean = when {
         preview != null -> { stopGame(); true }
@@ -88,6 +107,7 @@ internal class Workspace(val studio: Studio, initial: Project) {
                 Sheet.SOUNDS, Sheet.CUE -> Sheet.AUDIO
                 Sheet.DELETE_IMAGE -> Sheet.ASSETS
                 Sheet.DELETE_SCENE -> Sheet.SCENES
+                Sheet.BEHAVIOUR_EDIT -> behaviourReturn
                 else -> null
             }
             true
@@ -137,7 +157,8 @@ internal class Workspace(val studio: Studio, initial: Project) {
         history(undo, "undo-2", "Undo", session.canUndo) { session.undo() }
         history(undo.translate(44f, 0f), "redo-2", "Redo", session.canRedo) { session.redo() }
         button(Box(mid - 50f, cy - 20f, 100f, 40f), "Play", "play", primary = true, font = 15f) {
-            preview = Player(session.project, studio.host.audio, editor = true) { stopGame() }
+            preview = Player(session.project, studio.host.audio, editor = true,
+                saved = studio.host.text(saveKey), persist = { studio.host.setText(saveKey, it) }) { stopGame() }
         }
         val settings = Box(w - 54f, cy - 22f, 44f, 44f)
         tool(settings, "settings", "Settings") { studio.dialog = Dialog.Settings }

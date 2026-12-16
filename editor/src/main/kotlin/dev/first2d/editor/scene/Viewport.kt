@@ -20,7 +20,7 @@ internal class Viewport(private val session: EditSession, private val prefs: Pre
     private var gesture = Tool.MOVE
 
     private fun onHandle(point: Point, obj: GameObject): Boolean {
-        val t = obj.transform
+        val t = session.scene.worldPose(obj)
         val screen = camera.screen(t.bounds).inset(-3f)
         val delta = point - screen.center
         val angle = Math.toRadians(-t.rotation.toDouble())
@@ -53,14 +53,27 @@ internal class Viewport(private val session: EditSession, private val prefs: Pre
         }
         val obj = session.selected ?: return
         val t = obj.transform
+        // Gestures happen on screen, so they start from where the object appears, parent chain included.
+        val parent = session.scene.parentOf(obj)?.let { session.scene.worldPose(it) }
+        val world = if (parent == null) t else t.parentedBy(parent)
+        /** The edited placement back in the object's own space: an offset from its parent when it has one. */
+        fun local(moved: Transform) = parent?.let {
+            val offset = (moved.position - it.position).rotated(-it.rotation)
+            moved.copy(x = offset.x, y = offset.y, rotation = normalizeRotation(moved.rotation - it.rotation))
+        } ?: moved
         val delta = (end - start) * (1f / camera.scale)
-        val center = camera.screen(Point(t.x, t.y))
+        val center = camera.screen(world.position)
         val first = start - center
         val last = end - center
         val distance = hypot(first.x, first.y)
         val updated = when (gesture) {
-            Tool.MOVE -> t.copy(x = snap(t.x + delta.x).coerceIn(0f, session.scene.world.bounds.w),
-                y = snap(t.y + delta.y).coerceIn(0f, session.scene.world.bounds.h))
+            Tool.MOVE -> {
+                // Roots stay inside the level; children are only bounded by their parent's reach.
+                val limit = session.scene.world.bounds
+                val x = snap(world.x + delta.x).let { if (parent == null) it.coerceIn(0f, limit.w) else it }
+                val y = snap(world.y + delta.y).let { if (parent == null) it.coerceIn(0f, limit.h) else it }
+                local(world.copy(x = x, y = y))
+            }
             Tool.ROTATE -> {
                 val radians = atan2(last.y, last.x) - atan2(first.y, first.x)
                 val angle = if (distance < 10f) end.x - start.x else Math.toDegrees(radians.toDouble()).toFloat()

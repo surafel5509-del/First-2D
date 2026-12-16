@@ -42,6 +42,10 @@ class MainActivity : CanvasActivity(), StudioHost {
 
     override fun preference(key: String, fallback: Int) = preferences.getInt(key, fallback)
     override fun setPreference(key: String, value: Int) { preferences.edit().putInt(key, value).apply() }
+    override fun text(key: String): String? = preferences.getString(key, null)
+    override fun setText(key: String, value: String?) {
+        preferences.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
+    }
 
     override fun <T> disk(task: () -> T, complete: (Result<T>) -> Unit) {
         diskWorker.execute {

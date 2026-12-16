@@ -3,11 +3,12 @@ package dev.first2d.platform
 import android.app.Activity
 import android.os.Build
 import android.view.*
-import dev.first2d.engine.audio.AudioOutput
+import dev.first2d.engine.audio.AudioMixer
 import dev.first2d.runtime.CanvasScreen
 
 abstract class CanvasActivity : Activity() {
-    val audio: AudioOutput by lazy { AndroidAudio(this) }
+    /** Shared by the editor's preview and auditions, and by exported games. */
+    val audio: AudioMixer by lazy { AudioMixer(AndroidMixer(this)) }
     private var view: CanvasView? = null
     private var screen: CanvasScreen? = null
 

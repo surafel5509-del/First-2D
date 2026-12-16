@@ -4,14 +4,19 @@ import dev.first2d.projects.*
 import java.io.Closeable
 import java.nio.file.Files
 
-internal class StudioHarness(val width: Int = 800, val height: Int = 360) : StudioHost, Closeable {
+internal class StudioHarness(val width: Int = 800, val height: Int = 360, seed: (ProjectStore) -> Unit = {}) : StudioHost, Closeable {
     private val folder = Files.createTempDirectory("first2d-editor").toFile()
     private val prefs = mutableMapOf<String, Int>()
     val surface = Raster(width, height, folder)
     val store = ProjectStore(folder.resolve("projects"))
     var response = ""
     var failWrites = false
-    val studio = Studio(this, store)
+    /** Runs against the empty library before the studio first reads it. */
+    val studio: Studio
+    init {
+        seed(store)
+        studio = Studio(this, store)
+    }
     override fun redraw(delayMillis: Long) = Unit
     override fun <T> disk(task: () -> T, complete: (Result<T>) -> Unit) = complete(runCatching {
         check(!failWrites) { "Not enough space" }
@@ -19,7 +24,8 @@ internal class StudioHarness(val width: Int = 800, val height: Int = 360) : Stud
     })
     override fun input(title: String, initial: String, numeric: Boolean, accept: (String) -> Unit) = accept(response)
     override fun editCode(title: String, initial: String, accept: (String) -> Unit) = accept(response)
-    override val audio = TestAudio()
+    val output = TestAudio()
+    override val audio = dev.first2d.engine.audio.AudioMixer(output)
     override fun pickSound(complete: (Result<ImportedSound>?) -> Unit) {
         complete(Result.success(ImportedSound(SoundAsset("Track"), byteArrayOf(1, 2, 3))))
     }
@@ -44,6 +50,9 @@ internal class StudioHarness(val width: Int = 800, val height: Int = 360) : Stud
     }
     override fun preference(key: String, fallback: Int) = prefs.getOrDefault(key, fallback)
     override fun setPreference(key: String, value: Int) { prefs[key] = value }
+    val texts = mutableMapOf<String, String>()
+    override fun text(key: String): String? = texts[key]
+    override fun setText(key: String, value: String?) { if (value == null) texts.remove(key) else texts[key] = value }
     override fun close() { folder.deleteRecursively() }
     fun draw() = studio.render(surface, width.toFloat(), height.toFloat())
     fun action(label: String) = studio.actions.firstOrNull { it.label == label }?.bounds

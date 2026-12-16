@@ -53,7 +53,7 @@ internal class SignalGraph(scene: Scene) {
     private val links = scene.signals
     private val inside = BooleanArray(links.size)
 
-    fun advance(t0: Double, t1: Double, player: Box, grounded: Boolean, all: Boolean, fire: (Signal) -> Boolean) {
+    fun advance(t0: Double, t1: Double, player: Box, grounded: Boolean, all: Boolean, pose: (GameObject) -> Transform, fire: (Signal) -> Boolean) {
         for (i in links.indices) {
             val link = links[i]
             val due = when (link.event) {
@@ -61,7 +61,7 @@ internal class SignalGraph(scene: Scene) {
                 Event.ENTER, Event.LEAVE -> {
                     val obj = objects[link.source] ?: continue
                     // Position-based, even for hidden trigger zones. Include touching faces on walls and platforms.
-                    val box = obj.sensor(obj.pose(t1))
+                    val box = obj.sensor(pose(obj))
                     val touching = player.overlaps(if (obj.role == Role.BLOCK || obj.role == Role.SOLID) box.inset(-.02f) else box)
                     val edge = touching != inside[i]
                     inside[i] = touching

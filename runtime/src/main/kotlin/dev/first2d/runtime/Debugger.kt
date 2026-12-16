@@ -31,7 +31,9 @@ internal class Debugger {
     fun draw(ui: Ui, game: Game, pad: Float, drawn: Int) = with(ui) {
         val paused = game.status == Game.Status.PAUSED
         val width = 266f
-        val area = Box(pad, pad + 54f, width, 213f)
+        // Systems of the last step, heaviest first; the panel grows only once something was measured.
+        val profile = game.profiler.entries().filter { it.lastMs > 0f }.sortedByDescending { it.lastMs }.take(if (compact) 2 else 4)
+        val area = Box(pad, pad + 54f, width, 213f + if (profile.isEmpty()) 0f else 10f + 16f * profile.size)
         val chart = Box(area.x + 13f, area.y + 40f, width - 26f, 37f)
         s.rect(area, 0xf014171e.toInt(), 11f)
         s.rect(area, 0x55ffffff, 11f, 1f)
@@ -55,6 +57,16 @@ internal class Debugger {
         s.text(state, chart.right, chart.bottom + 18f, 13f, Theme.muted, align = Align.RIGHT)
         label("$drawn / ${game.objects.size} drawn   ·   ${game.scene.tiles.count} tiles", chart.x, chart.bottom + 41f, chart.w, 14f, Theme.muted)
         label("${game.particles.count} particles   ·   ${game.respawns} respawns", chart.x, chart.bottom + 62f, chart.w, 14f, Theme.muted)
+        val heaviest = profile.firstOrNull()?.lastMs ?: 0f
+        profile.forEachIndexed { i, entry ->
+            val y = chart.bottom + 83f + 16f * i
+            val bar = Box(chart.x + 76f, y - 2f, 66f, 4f)
+            s.text(entry.name, chart.x, y, 13f, Theme.text, Weight.MEDIUM)
+            s.rect(bar, 0x33ffffff, 2f)
+            if (heaviest > 0f) s.rect(bar.copy(w = bar.w * entry.lastMs / heaviest), Theme.accent, 2f)
+            s.text("${(entry.lastMs * 100).roundToInt() / 100f} ms", chart.right - 42f, y, 12f, Theme.muted, align = Align.RIGHT)
+            s.text("${(entry.share * 100).roundToInt()}%", chart.right, y, 12f, Theme.accent, Weight.MEDIUM, Align.RIGHT)
+        }
         val row = Box(chart.x, area.bottom - 56f, 111f, 43f)
         button(row, "Colliders", primary = colliders, font = 14f) { colliders = !colliders }
         button(row.translate(119f, 0f).copy(w = 55f), when (game.timeDivisor) { 2 -> "½×"; 4 -> "¼×"; else -> "1×" }, font = 15f) {

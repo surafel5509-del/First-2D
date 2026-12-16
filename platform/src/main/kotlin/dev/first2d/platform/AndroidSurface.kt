@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.*
 import android.util.LruCache
 import dev.first2d.engine.core.Box
+import dev.first2d.engine.core.Polygon
 import dev.first2d.engine.render.LightStamp
 import android.graphics.PorterDuffXfermode
 import dev.first2d.engine.render.Align
@@ -19,6 +20,9 @@ internal class AndroidSurface(private val context: Context) : Surface {
     private val letters = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val bitmap = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clip = Path()
+    private val path = Path()
+    private val lit = Path()
+    private val cut = Path()
     private val src = Rect()
     private val dst = RectF()
     private val fonts = Weight.entries.associateWith {
@@ -60,6 +64,34 @@ internal class AndroidSurface(private val context: Context) : Surface {
         canvas.drawLine(x1, y1, x2, y2, shape)
     }
 
+    override fun polygon(points: Polygon, color: Int) {
+        if (points.size < 3) return
+        trace(path, points)
+        shape.style = Paint.Style.FILL
+        shape.shader = null
+        shape.xfermode = null
+        shape.color = color
+        canvas.drawPath(path, shape)
+    }
+
+    override fun outline(points: Polygon, color: Int, stroke: Float) {
+        if (points.size < 2) return
+        trace(path, points)
+        shape.style = Paint.Style.STROKE
+        shape.strokeWidth = stroke
+        shape.shader = null
+        shape.xfermode = null
+        shape.color = color
+        canvas.drawPath(path, shape)
+    }
+
+    private fun trace(target: Path, points: Polygon) {
+        target.rewind()
+        target.moveTo(points[0].x, points[0].y)
+        for (i in 1 until points.size) target.lineTo(points[i].x, points[i].y)
+        target.close()
+    }
+
     override fun fade(box: Box, left: Int, right: Int) {
         shape.style = Paint.Style.FILL
         shape.color = Color.WHITE
@@ -97,14 +129,35 @@ internal class AndroidSurface(private val context: Context) : Surface {
             shape.color = Color.argb(shade, 0, 0, 0)
             shape.style = Paint.Style.FILL
             canvas.drawRect(area.x, area.y, area.right, area.bottom, shape)
+            // Each light draws one gradient twice over its lit area: full strength at the light, nothing at its edge.
+            // DST_OUT thins the darkness by its reach, then SRC_OVER lays its colour over the same pixels.
+            val stops = floatArrayOf(0f, 1f)
+            val erase = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+            shape.color = Color.WHITE
             for (light in lights) {
-                val alpha = (light.intensity * 255).roundToInt().coerceIn(0, 255)
-                val center = (light.color and 0x00ffffff) or (alpha shl 24)
-                shape.color = Color.WHITE
-                shape.shader = RadialGradient(light.center.x, light.center.y, light.radius,
-                    intArrayOf(center, center and 0x00ffffff), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
-                shape.xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
-                canvas.drawCircle(light.center.x, light.center.y, light.radius, shape)
+                val cx = light.center.x
+                val cy = light.center.y
+                val radius = light.radius
+                val strength = (light.intensity * 255).roundToInt().coerceIn(0, 255)
+                val rgb = light.color and 0x00ffffff
+                val full = intArrayOf(strength shl 24, rgb or ((LightStamp.TINT * strength).roundToInt() shl 24))
+                val fade = intArrayOf(0, rgb)
+                val disc = light.shadows.isEmpty()
+                if (!disc) {
+                    // Every umbra is a chord of the disc, so the lit area is exactly the disc minus the shadows.
+                    lit.rewind()
+                    lit.addCircle(cx, cy, radius, Path.Direction.CW)
+                    for (shadow in light.shadows) {
+                        if (shadow.size < 3) continue
+                        trace(cut, shadow)
+                        lit.op(cut, Path.Op.DIFFERENCE)
+                    }
+                }
+                for (pass in 0..1) {
+                    shape.shader = RadialGradient(cx, cy, radius, intArrayOf(full[pass], fade[pass]), stops, Shader.TileMode.CLAMP)
+                    shape.xfermode = if (pass == 0) erase else null
+                    if (disc) canvas.drawCircle(cx, cy, radius, shape) else canvas.drawPath(lit, shape)
+                }
             }
         } finally {
             shape.shader = null

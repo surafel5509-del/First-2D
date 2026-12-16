@@ -22,7 +22,8 @@ internal fun Workspace.lightingPanel(ui: Ui) = with(ui) {
             session.lighting(value, lights)
         }
     }
-    val add = Box(area.right - 160f, area.y + 18f, 136f, 42f)
+    // Right edge 64 in from the sheet's, as in every other sheet: clear of the Close tool at area.right - 56.
+    val add = Box(area.right - 200f, area.y + 18f, 136f, 42f)
     button(add, "Add point light", "plus", primary = true, font = 13f) {
         if (lights.size >= 16) studio.inform("A scene can have up to 16 editable point lights.")
         else session.lighting(ambient, lights + PointLight(session.scene.world.width / 2f,
@@ -33,7 +34,7 @@ internal fun Workspace.lightingPanel(ui: Ui) = with(ui) {
         val empty = Box(x, listTop, w, 116f)
         s.rect(empty, Theme.bg, 10f)
         s.text("No point lights yet", empty.cx, empty.cy - 9f, 16f, Theme.text, Weight.MEDIUM, Align.CENTER)
-        s.text("Add one to create a soft radial glow in play mode.", empty.cx, empty.cy + 17f, 13f, Theme.muted, align = Align.CENTER)
+        s.text("Add one to light the scene around a point, previewed on the canvas as in play mode.", empty.cx, empty.cy + 17f, 13f, Theme.muted, align = Align.CENTER)
     } else {
         val rowHeight = 54f
         lights.take(6).forEachIndexed { i, light ->
@@ -70,5 +71,6 @@ internal fun Workspace.lightingPanel(ui: Ui) = with(ui) {
         }
         if (lights.size > 6) label("Showing the first 6 of ${lights.size} lights.", x, area.bottom - 20f, w, 13f, Theme.muted)
     }
-    label("Lighting is serialized with the scene and rendered through the camera.", x, area.bottom - 20f, w, 13f, Theme.muted)
+    if (lights.size <= 6) label("Scene lights are saved with the scene; a Light behaviour lets an object carry its own.",
+        x, area.bottom - 20f, w, 13f, Theme.muted)
 }

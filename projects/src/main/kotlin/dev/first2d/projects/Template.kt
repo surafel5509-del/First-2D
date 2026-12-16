@@ -9,16 +9,18 @@ enum class Template(val title: String, val backdrop: Backdrop) {
     FOREST("Forest Quest", Backdrop.GROVE),
     CITY("Neon Dash", Backdrop.NEON),
     SKY("Sky Islands", Backdrop.SKIES),
-    TANK("Tank Command", Backdrop.RIDGE);
+    TANK("Tank Command", Backdrop.RIDGE),
+    LANTERN("Lantern Grove", Backdrop.DUSK);
 
     fun create(name: String): Project {
         if (this == BLANK) return Project(name, listOf(Scene()))
         if (this == TANK) return tankProject(name)
+        if (this == LANTERN) return LanternGrove.create(name)
         val blocks = when (this) {
             FOREST -> listOf(Triple(128, 440, 256), Triple(384, 360, 160), Triple(608, 280, 160), Triple(848, 360, 224))
             CITY -> listOf(Triple(112, 408, 224), Triple(336, 312, 128), Triple(536, 392, 176), Triple(816, 296, 288))
             SKY -> listOf(Triple(100, 432, 200), Triple(312, 352, 144), Triple(512, 272, 144), Triple(772, 192, 256))
-            TANK -> error("Tank template is created separately")
+            TANK, LANTERN -> error("${title} is created separately")
             BLANK -> error("Blank scenes have no platforms")
         }
         val tile = when (this) { CITY -> "metal"; SKY -> "cloud"; else -> "grass" }

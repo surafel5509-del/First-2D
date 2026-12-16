@@ -100,6 +100,14 @@ class GameBuilderTest {
             assertFails { validateGame(project.copy(config = GameConfig("Game", bad))) }
         }
         assertFails { validateGame(Template.BLANK.create("Blank").copy(config = project.config)) }
+        // The runtime refuses to start such a scene, so the build refuses it first.
+        val scene = project.scene
+        val platform = scene.objects.first { it.role == dev.first2d.engine.scene.Role.SOLID }
+        val attached = scene.copy(objects = scene.objects.map {
+            if (it.role == dev.first2d.engine.scene.Role.PLAYER) it.copy(parentId = platform.id) else it
+        })
+        val error = assertFailsWith<IllegalArgumentException> { validateGame(project.copy(scenes = listOf(attached))) }
+        assertEquals("Level 1: the Player must be a root object. Detach it from its parent.", error.message)
         assertFails { PlayerResources.manifest(ByteArray(64), project.config!!) }
         assertFails { PlayerResources.table(ByteArray(64), "com.game") }
     }

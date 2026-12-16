@@ -27,9 +27,9 @@ class HubTest {
         tap("Sort by name"); tap("Search projects")
         assertNull(studio.actions.find { it.label == "Open Neon Dash" })
         tap("Options for A game"); tap("Delete"); tap("Cancel")
-        assertEquals(4, store.load().projects.size)
+        assertEquals(5, store.load().projects.size)
         tap("Options for A game"); tap("Delete"); tap("Delete")
-        assertEquals(3, store.load().projects.size)
+        assertEquals(4, store.load().projects.size)
         tap("Clear filter"); tap("Open Forest Quest")
         assertEquals("Forest Quest", studio.project!!.name)
     } }
@@ -41,6 +41,6 @@ class HubTest {
         assertEquals(Page.NEW, studio.page)
         response = "Another"; tap("Project name"); failWrites = true; tap("Create project")
         assertEquals(Page.NEW, studio.page)
-        assertEquals(3, store.load().projects.size)
+        assertEquals(4, store.load().projects.size)
     } }
 }
