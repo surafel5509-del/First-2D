@@ -6,8 +6,6 @@ import dev.first2d.engine.render.Align
 import dev.first2d.engine.render.Surface
 import dev.first2d.engine.render.Weight
 import dev.first2d.projects.ProjectJson
-import dev.first2d.runtime.Controls
-import dev.first2d.runtime.Ui
 import dev.kingdomsofwar.audio.GameSoundEngine
 import dev.kingdomsofwar.audio.MusicTrack
 import dev.kingdomsofwar.audio.SoundCue
@@ -402,8 +400,7 @@ class KingdomsTest {
             val img = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
             val g = img.createGraphics()
             val surf = Java2DSurface(g, assetsDir)
-            val ui = Ui(surf, Box(0f, 0f, w.toFloat(), h.toFloat()), Controls())
-            screen.draw(ui)
+            screen.render(surf, w.toFloat(), h.toFloat())
             g.dispose()
             ImageIO.write(img, "png", File(outDir, "$name.png"))
         }
