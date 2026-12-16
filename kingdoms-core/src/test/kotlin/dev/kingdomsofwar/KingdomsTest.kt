@@ -145,7 +145,7 @@ class KingdomsTest {
         // Find a valid 2x2 tile near town hall
         var placed: ActionResult? = null
         outer@ for (tx in 6..24) for (ty in 6..24) {
-            if (KingdomMap.canPlace(state, BuildingType.GOLD_MINE, tx, ty)) {
+            if (KingdomMap.canPlace(BuildingType.GOLD_MINE, tx, ty, state.buildings, state.obstacles)) {
                 val r = BuildingSystem.place(state, BuildingType.GOLD_MINE, tx, ty, now)
                 if (r is ActionResult.Ok) { placed = r; break@outer }
             }
@@ -171,7 +171,7 @@ class KingdomsTest {
         // Move building to another valid spot
         var moved = false
         outer2@ for (tx in 6..24) for (ty in 6..24) {
-            if (KingdomMap.canPlace(fin, BuildingType.GOLD_MINE, tx, ty, ignoreId = newMine.id)) {
+            if (KingdomMap.canPlace(BuildingType.GOLD_MINE, tx, ty, fin.buildings, fin.obstacles, ignoreBuildingId = newMine.id)) {
                 val mr = BuildingSystem.move(fin, newMine.id, tx, ty)
                 assertTrue(mr is ActionResult.Ok)
                 moved = true
@@ -208,15 +208,15 @@ class KingdomsTest {
         // Add a Spell Factory so spell capacity >= 3
         var withSf = done
         for (tx in 6..24) for (ty in 6..24) {
-            if (KingdomMap.canPlace(withSf, BuildingType.SPELL_FACTORY, tx, ty)) {
+            if (KingdomMap.canPlace(BuildingType.SPELL_FACTORY, tx, ty, withSf.buildings, withSf.obstacles)) {
                 val sf = BuildingInstance("sf_test", BuildingType.SPELL_FACTORY, 1, tx, ty)
                 withSf = withSf.copy(buildings = withSf.buildings + sf)
                 break
             }
         }
-        val sp = ArmySystem.brewSpell(withSf, SpellType.LIGHTNING)
+        val sp = ArmySystem.brewSpell(withSf, SpellType.STORM)
         assertTrue(sp is ActionResult.Ok)
-        assertTrue((sp.state.spells[SpellType.LIGHTNING] ?: 0) >= 1)
+        assertTrue((sp.state.spells[SpellType.STORM] ?: 0) >= 1)
 
         // Dismiss removes cleanly
         val dis = ArmySystem.dismissTroop(done, TroopType.ARCHER)
@@ -250,11 +250,11 @@ class KingdomsTest {
         }
         assertTrue(deployed >= 8, "Expected troops to deploy cleanly, got $deployed")
 
-        // Cast Lightning and Rage spells
-        battle.selectSpell(SpellType.LIGHTNING)
+        // Cast Storm Bolt and Battle Fury spells
+        battle.selectSpell(SpellType.STORM)
         val th = enemy.buildings.first { it.type == BuildingType.TOWN_HALL }
         assertNull(battle.deployAt(KingdomMap.buildingCenterWorld(th)))
-        battle.selectSpell(SpellType.RAGE)
+        battle.selectSpell(SpellType.FURY)
         assertNull(battle.deployAt(Point(15f * KingdomMap.TILE, 24f * KingdomMap.TILE)))
 
         // Step 120 seconds at 30 Hz
@@ -305,14 +305,15 @@ class KingdomsTest {
         assertTrue(file.exists())
 
         val loaded = SaveSystem.loadFromFile(file, 50_000L)
-        assertTrue(loaded.checksumValid)
+        assertTrue(loaded.integrityOk)
         assertEquals("SirTest", loaded.state.playerName)
 
-        // Tamper with JSON balance
-        val tampered = file.readText().replace("\"gold\": 4500", "\"gold\": 99999999")
+        // Tamper with JSON balance inside the escaped payload string
+        val tampered = file.readText().replace(Regex("""\\"gold\\":\d+"""), """\\"gold\\":99999999""")
+        assertNotEquals(file.readText(), tampered, "Expected tamper regex to mutate gold balance")
         file.writeText(tampered)
         val badLoad = SaveSystem.loadFromFile(file, 50_000L)
-        assertFalse(badLoad.checksumValid, "Tampered save must fail SHA-256 checksum")
+        assertFalse(badLoad.integrityOk, "Tampered save must fail SHA-256 checksum")
         dir.deleteRecursively()
     }
 
@@ -336,7 +337,7 @@ class KingdomsTest {
         assertTrue(mp.playerLeaderboard(p).isNotEmpty())
         assertTrue(mp.clanLeaderboard(created).isNotEmpty())
 
-        val limiter = RateLimiter(maxRequests = 2, windowMs = 10_000L)
+        val limiter = RateLimiter(maxCalls = 2, windowMs = 10_000L)
         assertTrue(limiter.allow(0L))
         assertTrue(limiter.allow(100L))
         assertFalse(limiter.allow(200L))
@@ -387,10 +388,10 @@ class KingdomsTest {
                 TroopType.ROYAL_KNIGHT to 2,
             ),
             spells = mapOf(
-                SpellType.LIGHTNING to 2,
+                SpellType.STORM to 2,
                 SpellType.HEAL to 2,
-                SpellType.RAGE to 1,
-                SpellType.FREEZE to 1,
+                SpellType.FURY to 1,
+                SpellType.FROST to 1,
             ),
             stats = PlayerStats(battlesWon = 11, battlesLost = 3, totalStars = 28, buildingsUpgraded = 19, troopsTrained = 140),
             seasonPoints = 320,
@@ -450,9 +451,9 @@ class KingdomsTest {
                 b.selectTroop(t)
                 b.deployAt(pt)
             }
-            b.selectSpell(SpellType.RAGE)
+            b.selectSpell(SpellType.FURY)
             b.deployAt(Point(15.5f * KingdomMap.TILE, 23f * KingdomMap.TILE))
-            b.selectSpell(SpellType.LIGHTNING)
+            b.selectSpell(SpellType.STORM)
             val th = b.enemy.buildings.first { it.type == BuildingType.TOWN_HALL }
             b.deployAt(KingdomMap.buildingCenterWorld(th))
         }
