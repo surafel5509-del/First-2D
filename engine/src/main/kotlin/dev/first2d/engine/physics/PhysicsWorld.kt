@@ -11,6 +11,12 @@ sealed interface Shape2D {
     data class Circle(val radius: Float) : Shape2D {
         init { require(radius > 0f && radius.isFinite()) }
     }
+    /** Convex polygon defined in body-local coordinates (minimum 3 vertices). */
+    data class Polygon(val vertices: List<Point>) : Shape2D {
+        init { require(vertices.size >= 3) { "Polygon requires at least 3 vertices." } }
+        val halfWidth: Float = vertices.maxOf { abs(it.x) }.coerceAtLeast(0.01f)
+        val halfHeight: Float = vertices.maxOf { abs(it.y) }.coerceAtLeast(0.01f)
+    }
 }
 
 enum class BodyType { STATIC, KINEMATIC, DYNAMIC }
@@ -30,6 +36,9 @@ class Body2D(
     val material: Material2D = Material2D(),
     var gravityScale: Float = 1f,
     var linearDamping: Float = 0f,
+    val collisionLayer: Int = 1,
+    val collisionMask: Int = -1,
+    val isTrigger: Boolean = false,
 ) {
     var mass: Float = mass
         set(value) { require(value > 0f && value.isFinite()); field = value }
@@ -57,13 +66,45 @@ class PhysicsWorld2D(
     var iterations: Int = 6,
 ) {
     private val bodies = linkedMapOf<String, Body2D>()
+    private var previousTriggers = setOf<Pair<String, String>>()
     var contacts: List<Contact2D> = emptyList()
+        private set
+    var triggerEvents: List<TriggerEvent2D> = emptyList()
         private set
     val size get() = bodies.size
     fun add(body: Body2D) { require(body.id !in bodies) { "Body ID already exists: ${body.id}" }; bodies[body.id] = body }
     fun remove(id: String) { bodies.remove(id) }
     fun body(id: String) = bodies[id]
-    fun clear() { bodies.clear(); contacts = emptyList() }
+    fun clear() { bodies.clear(); contacts = emptyList(); triggerEvents = emptyList(); previousTriggers = emptySet() }
+
+    /** Cast a ray against all bodies matching `mask` (ignoring optional `ignoreId`). */
+    fun raycast(origin: Point, direction: Point, maxDistance: Float, mask: Int = -1, ignoreId: String? = null): RayHit2D? {
+        if (maxDistance <= 0f) return null
+        val dir = Geometry2D.normalize(direction)
+        val delta = dir * maxDistance
+        var best: RayHit2D? = null
+        for (body in bodies.values) {
+            if (body.id == ignoreId || (body.collisionLayer and mask) == 0) continue
+            val hit = when (val s = body.shape) {
+                is Shape2D.Circle -> Geometry2D.raycastCircle(origin, delta, body.position, s.radius)
+                is Shape2D.Box -> Geometry2D.raycastBox(
+                    origin, delta,
+                    body.position.x - s.halfWidth, body.position.y - s.halfHeight,
+                    body.position.x + s.halfWidth, body.position.y + s.halfHeight,
+                )
+                is Shape2D.Polygon -> Geometry2D.raycastPolygon(origin, delta, s.vertices.map { it + body.position })
+            } ?: continue
+            val (frac, normal) = hit
+            val dist = frac * maxDistance
+            if (best == null || dist < best.distance) {
+                best = RayHit2D(body.id, origin + delta * frac, normal, dist, frac)
+            }
+        }
+        return best
+    }
+
+    private fun canCollide(a: Body2D, b: Body2D): Boolean =
+        ((a.collisionLayer and b.collisionMask) != 0) && ((b.collisionLayer and a.collisionMask) != 0)
 
     fun step(dt: Float) {
         require(dt in 0f..(1f / 15f) && dt > 0f) { "Physics step must be in (0, 1/15] seconds." }
@@ -86,17 +127,37 @@ class PhysicsWorld2D(
             val x = left(body)
             active.removeAll { right(it) < x }
             for (other in active) {
-                if (body.inverseMass + other.inverseMass == 0f || top(body) > bottom(other) || top(other) > bottom(body)) continue
+                if (!canCollide(other, body)) continue
+                if (body.inverseMass + other.inverseMass == 0f && !body.isTrigger && !other.isTrigger) continue
+                if (top(body) > bottom(other) || top(other) > bottom(body)) continue
                 pairs += other to body
             }
             active += body
         }
         val found = pairs.mapNotNull { (a, b) -> collide(a, b) }
-        repeat(iterations) {
-            found.forEach { resolveVelocity(it) }
+        val solid = found.filter { !it.a.isTrigger && !it.b.isTrigger }
+        val triggers = found.filter { it.a.isTrigger || it.b.isTrigger }
+
+        // Dispatch Area2D trigger enter / stay / exit phases
+        val curTriggerPairs = LinkedHashSet<Pair<String, String>>(triggers.size)
+        val events = ArrayList<TriggerEvent2D>()
+        for (m in triggers) {
+            val pair = if (m.a.isTrigger) m.a.id to m.b.id else m.b.id to m.a.id
+            curTriggerPairs += pair
+            val phase = if (pair in previousTriggers) TriggerPhase.STAY else TriggerPhase.ENTER
+            events += TriggerEvent2D(pair.first, pair.second, phase)
         }
-        found.forEach(::correctPosition)
-        contacts = found.map { Contact2D(it.a.id, it.b.id, it.normal, it.depth) }
+        for (prev in previousTriggers) {
+            if (prev !in curTriggerPairs) events += TriggerEvent2D(prev.first, prev.second, TriggerPhase.EXIT)
+        }
+        previousTriggers = curTriggerPairs
+        triggerEvents = events
+
+        repeat(iterations) {
+            solid.forEach { resolveVelocity(it) }
+        }
+        solid.forEach(::correctPosition)
+        contacts = solid.map { Contact2D(it.a.id, it.b.id, it.normal, it.depth) }
     }
 
     private data class Manifold(val a: Body2D, val b: Body2D, val normal: Point, val depth: Float)
@@ -107,13 +168,27 @@ class PhysicsWorld2D(
     private fun radiusX(b: Body2D) = when (val s = b.shape) {
         is Shape2D.Box -> s.halfWidth
         is Shape2D.Circle -> s.radius
+        is Shape2D.Polygon -> s.halfWidth
     }
     private fun radiusY(b: Body2D) = when (val s = b.shape) {
         is Shape2D.Box -> s.halfHeight
         is Shape2D.Circle -> s.radius
+        is Shape2D.Polygon -> s.halfHeight
+    }
+
+    private fun worldPoly(b: Body2D): List<Point> = when (val s = b.shape) {
+        is Shape2D.Polygon -> s.vertices.map { it + b.position }
+        is Shape2D.Box -> Geometry2D.boxVertices(b.position, s.halfWidth, s.halfHeight)
+        is Shape2D.Circle -> (0 until 8).map { i ->
+            val a = i * (Math.PI * 2.0 / 8.0)
+            Point(b.position.x + cos(a).toFloat() * s.radius, b.position.y + sin(a).toFloat() * s.radius)
+        }
     }
 
     private fun collide(a: Body2D, b: Body2D): Manifold? = when {
+        a.shape is Shape2D.Polygon || b.shape is Shape2D.Polygon -> {
+            Geometry2D.satOverlap(worldPoly(a), worldPoly(b))?.let { (n, d) -> Manifold(a, b, n, d) }
+        }
         a.shape is Shape2D.Circle && b.shape is Shape2D.Circle -> circleCircle(a, b)
         a.shape is Shape2D.Circle && b.shape is Shape2D.Box -> circleBox(a, b, true)
         a.shape is Shape2D.Box && b.shape is Shape2D.Circle -> circleBox(b, a, false)

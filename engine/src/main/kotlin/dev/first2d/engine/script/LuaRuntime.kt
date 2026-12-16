@@ -12,6 +12,16 @@ interface LuaGameApi {
     fun setVisible(id: String, visible: Boolean): Boolean
     fun message(text: String)
     fun log(text: String)
+    // Optional modern engine extensions (default no-ops preserve backwards compatibility)
+    fun isInputHeld(action: String): Boolean = false
+    fun emitParticles(kind: String, x: Float, y: Float, count: Int): Boolean = false
+    fun playSound(cue: String): Boolean = false
+    fun score(): Int = 0
+    fun total(): Int = 0
+    fun elapsedSeconds(): Float = 0f
+    fun switchScene(name: String): Boolean = false
+    fun findObject(query: String): String? = null
+    fun raycast(x1: Float, y1: Float, x2: Float, y2: Float): Map<String, Any>? = null
 }
 
 data class LuaResult(val success: Boolean, val error: String? = null, val instructions: Int = 0)
@@ -38,6 +48,9 @@ class LuaScriptRuntime(
 
     private val globals: Globals
     private val program: LuaValue
+    private val variables = mutableMapOf<String, String>()
+    private data class ScheduledTimer(var remaining: Float, val callbackName: String)
+    private val timers = mutableListOf<ScheduledTimer>()
     private var used = 0
     private var started = false
 
@@ -83,11 +96,24 @@ class LuaScriptRuntime(
         }
     }
 
-    /** `on_update(dt)` is optional and runs synchronously inside the engine fixed step. */
+    /** `on_update(dt)` is optional and runs synchronously inside the engine fixed step, along with timers. */
     fun update(dt: Float): LuaResult {
         if (!started) return LuaResult(false, "Call start before update.")
         require(dt > 0f && dt.isFinite())
-        return execute { callback("on_update", LuaValue.valueOf(dt.toDouble())) }
+        return execute {
+            val due = mutableListOf<String>()
+            val iter = timers.iterator()
+            while (iter.hasNext()) {
+                val t = iter.next()
+                t.remaining -= dt
+                if (t.remaining <= 0f) {
+                    due += t.callbackName
+                    iter.remove()
+                }
+            }
+            for (fn in due) callback(fn)
+            callback("on_update", LuaValue.valueOf(dt.toDouble()))
+        }
     }
 
     private inline fun execute(block: () -> Unit): LuaResult {
@@ -134,6 +160,72 @@ class LuaScriptRuntime(
         })
         game.set("log", object : OneArgFunction() {
             override fun call(arg: LuaValue): LuaValue { api.log(arg.tojstring().take(240)); return LuaValue.NIL }
+        })
+        game.set("input", object : OneArgFunction() {
+            override fun call(arg: LuaValue) = LuaValue.valueOf(api.isInputHeld(arg.checkjstring()))
+        })
+        game.set("emit", object : VarArgFunction() {
+            override fun invoke(args: Varargs): Varargs = LuaValue.valueOf(
+                api.emitParticles(
+                    args.checkjstring(1),
+                    finite(args.checkdouble(2), "x"),
+                    finite(args.checkdouble(3), "y"),
+                    args.optint(4, 10).coerceIn(1, 128),
+                )
+            )
+        })
+        game.set("sound", object : OneArgFunction() {
+            override fun call(arg: LuaValue) = LuaValue.valueOf(api.playSound(arg.checkjstring()))
+        })
+        game.set("score", object : ZeroArgFunction() {
+            override fun call() = LuaValue.valueOf(api.score())
+        })
+        game.set("total", object : ZeroArgFunction() {
+            override fun call() = LuaValue.valueOf(api.total())
+        })
+        game.set("time", object : ZeroArgFunction() {
+            override fun call() = LuaValue.valueOf(api.elapsedSeconds().toDouble())
+        })
+        game.set("scene", object : OneArgFunction() {
+            override fun call(arg: LuaValue) = LuaValue.valueOf(api.switchScene(arg.checkjstring()))
+        })
+        game.set("find", object : OneArgFunction() {
+            override fun call(arg: LuaValue) = api.findObject(arg.checkjstring())?.let { LuaValue.valueOf(it) } ?: LuaValue.NIL
+        })
+        game.set("set_var", object : TwoArgFunction() {
+            override fun call(k: LuaValue, v: LuaValue): LuaValue {
+                val key = k.checkjstring().take(48)
+                if (variables.size < 128 || key in variables) variables[key] = v.tojstring().take(240)
+                return LuaValue.NIL
+            }
+        })
+        game.set("get_var", object : OneArgFunction() {
+            override fun call(k: LuaValue): LuaValue = variables[k.checkjstring()]?.let { LuaValue.valueOf(it) } ?: LuaValue.NIL
+        })
+        game.set("after", object : TwoArgFunction() {
+            override fun call(delay: LuaValue, fn: LuaValue): LuaValue {
+                val sec = delay.checkdouble().toFloat()
+                val name = fn.checkjstring().take(64)
+                if (sec.isFinite() && sec in 0f..3600f && timers.size < 32) {
+                    timers += ScheduledTimer(sec, name)
+                    return LuaValue.TRUE
+                }
+                return LuaValue.FALSE
+            }
+        })
+        game.set("raycast", object : VarArgFunction() {
+            override fun invoke(args: Varargs): Varargs {
+                val hit = api.raycast(
+                    finite(args.checkdouble(1), "x1"), finite(args.checkdouble(2), "y1"),
+                    finite(args.checkdouble(3), "x2"), finite(args.checkdouble(4), "y2"),
+                ) ?: return LuaValue.NIL
+                return LuaTable().apply {
+                    hit["id"]?.let { set("id", it.toString()) }
+                    (hit["x"] as? Number)?.let { set("x", it.toDouble()) }
+                    (hit["y"] as? Number)?.let { set("y", it.toDouble()) }
+                    (hit["dist"] as? Number)?.let { set("dist", it.toDouble()) }
+                }
+            }
         })
         globals.set("game", game)
     }

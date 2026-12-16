@@ -63,7 +63,8 @@ internal class EditSession(initial: Project, private val changed: (Project) -> U
     }
     fun remove() {
         val obj = selected ?: return
-        commit(project.replace(scene.copy(objects = scene.objects - obj,
+        val remaining = (scene.objects - obj).map { if (it.parentId == obj.id) it.copy(parentId = null) else it }
+        commit(project.replace(scene.copy(objects = remaining,
             signals = scene.signals.filterNot { it.refersTo(obj.id) })), null)
     }
     fun role(newRole: Role) {

@@ -47,6 +47,8 @@ internal fun Workspace.showSheet(ui: Ui, state: Sheet) = with(ui) {
             build.change(build.config.copy(orientation = it))
         }
         Sheet.DELETE_IMAGE -> deleteImage(ui)
+        Sheet.CONSOLE -> consoleSheet(ui)
+        Sheet.PARENT -> parentSheet(ui)
         Sheet.DELETE_SCENE -> {
             val area = modal("Delete scene?", 415f, 194f, ::close)
             label(session.scene.name, area.x + 24f, area.y + 84f, area.w - 48f, color = Theme.muted)

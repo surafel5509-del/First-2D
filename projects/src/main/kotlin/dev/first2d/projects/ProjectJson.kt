@@ -130,6 +130,9 @@ object ProjectJson {
             put("x", t.x.toDouble()); put("y", t.y.toDouble())
             put("width", t.width.toDouble()); put("height", t.height.toDouble()); put("rotation", t.rotation.toDouble())
         })
+        obj.parentId?.let { put("parent", it) }
+        if (obj.zIndex != 0) put("zIndex", obj.zIndex)
+        if (obj.tags.isNotEmpty()) put("tags", JSONArray().apply { obj.tags.forEach { put(it) } })
     }
 
     private fun JSONObject.readObject(): GameObject = GameObject(
@@ -146,6 +149,9 @@ object ProjectJson {
         transform = with(getJSONObject("transform")) {
             Transform(float("x"), float("y"), float("width"), float("height"), float("rotation"))
         },
+        parentId = if (has("parent")) getString("parent") else null,
+        zIndex = optInt("zIndex", 0),
+        tags = optJSONArray("tags")?.let { arr -> List(arr.length()) { arr.getString(it) } } ?: emptyList(),
     )
 
     private fun encodeAnimation(value: SpriteAnimation) = JSONObject().apply {

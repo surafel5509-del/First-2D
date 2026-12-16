@@ -113,8 +113,10 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
         if (status == Status.RUNNING && scene.luaScript.isNotBlank()) {
             try {
                 luaScript = LuaScriptRuntime(scene.luaScript, object : LuaGameApi {
-                    override fun position(id: String) = targets[id]?.transform?.let { scriptTransforms[id] ?: it }
-                        ?.let { Point(it.x, it.y) }
+                    override fun position(id: String): Point? {
+                        if (id == hero?.id) return body?.transform?.let { Point(it.x, it.y) }
+                        return targets[id]?.transform?.let { scriptTransforms[id] ?: it }?.let { Point(it.x, it.y) }
+                    }
                     override fun setPosition(id: String, x: Float, y: Float): Boolean {
                         val obj = targets[id] ?: return false
                         if (obj.role == Role.PLAYER || x !in 0f..scene.world.bounds.w || y !in 0f..scene.world.bounds.h) return false
@@ -132,6 +134,55 @@ class Game(private val scenes: List<Scene>, private val startIndex: Int, private
                     override fun log(text: String) {
                         if (scriptLogs.size == 64) scriptLogs.removeFirst()
                         scriptLogs.addLast(text)
+                    }
+                    override fun isInputHeld(action: String): Boolean = when (action.lowercase()) {
+                        "left" -> input.held(Button.LEFT)
+                        "right" -> input.held(Button.RIGHT)
+                        "up" -> input.held(Button.UP)
+                        "down" -> input.held(Button.DOWN)
+                        "jump" -> input.held(Button.JUMP)
+                        "fire" -> input.held(Button.FIRE)
+                        else -> false
+                    }
+                    override fun emitParticles(kind: String, x: Float, y: Float, count: Int): Boolean {
+                        val em = Emission.entries.firstOrNull { it.name.equals(kind, true) } ?: return false
+                        particles.emit(Box(x - 4f, y - 4f, 8f, 8f), em, count, burst = em == Emission.EXPLOSION)
+                        return true
+                    }
+                    override fun playSound(cue: String): Boolean {
+                        val c = Cue.entries.firstOrNull { it.name.equals(cue, true) && it != Cue.NONE } ?: return false
+                        audio?.trigger(c)
+                        return true
+                    }
+                    override fun score(): Int = this@Game.score
+                    override fun total(): Int = this@Game.total
+                    override fun elapsedSeconds(): Float = seconds.toFloat()
+                    override fun switchScene(name: String): Boolean {
+                        val targetIdx = scenes.indexOfFirst { it.name.equals(name, true) }
+                        if (targetIdx < 0) return false
+                        load(targetIdx)
+                        return true
+                    }
+                    override fun findObject(query: String): String? =
+                        objects.firstOrNull { it.name.equals(query, true) || it.role.name.equals(query, true) }?.id
+                    override fun raycast(x1: Float, y1: Float, x2: Float, y2: Float): Map<String, Any>? {
+                        val origin = Point(x1, y1)
+                        val delta = Point(x2 - x1, y2 - y1)
+                        var bestT = Float.MAX_VALUE
+                        var bestId: String? = null
+                        for (obj in objects) {
+                            if (obj.id in inactive || obj.role !in setOf(Role.SOLID, Role.BLOCK, Role.HAZARD)) continue
+                            val b = (scriptTransforms[obj.id] ?: obj.transform).bounds
+                            val hit = dev.first2d.engine.physics.Geometry2D.raycastBox(origin, delta, b.x, b.y, b.right, b.bottom)
+                            if (hit != null && hit.first < bestT) {
+                                bestT = hit.first
+                                bestId = obj.id
+                            }
+                        }
+                        val id = bestId ?: return null
+                        val pt = origin + delta * bestT
+                        val dist = kotlin.math.hypot(pt.x - origin.x, pt.y - origin.y)
+                        return mapOf("id" to id, "x" to pt.x, "y" to pt.y, "dist" to dist)
                     }
                 })
                 val result = luaScript!!.start()

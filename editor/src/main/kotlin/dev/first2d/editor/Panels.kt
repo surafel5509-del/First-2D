@@ -61,11 +61,20 @@ internal fun Workspace.hierarchyPanel(ui: Ui, area: Box) = with(ui) {
     icon("chevron-right", footer.copy(x = footer.right - 40f, w = 40f), Theme.muted, 17f)
     controls.hit(footer, "Backdrop") { sheet = Sheet.BACKDROP }
     feedback(footer)
+    val consoleRow = Box(area.x, footer.y - 40f, area.w, 40f)
+    s.line(area.x, consoleRow.y, area.right, consoleRow.y, Theme.border)
+    icon("activity", consoleRow.copy(x = area.x + 10f, w = 28f), Theme.muted, 16f)
+    s.text("Console & Node Info", consoleRow.x + 42f, consoleRow.cy, 13.5f, Theme.text, Weight.MEDIUM)
+    icon("chevron-right", consoleRow.copy(x = consoleRow.right - 36f, w = 36f), Theme.muted, 16f)
+    controls.hit(consoleRow, "Open console") { sheet = Sheet.CONSOLE }
+    feedback(consoleRow)
     val top = picker.bottom + 6f
-    val list = Box(area.x, top, area.w, footer.y - top)
+    val list = Box(area.x, top, area.w, consoleRow.y - top)
     val row = if (compact) 38f else 42f
     val filtered = scene.drawOrder().asReversed().filter { obj ->
-        hierarchyFilter.isBlank() || obj.name.contains(hierarchyFilter, true) || obj.layer.title.contains(hierarchyFilter, true) || obj.role.name.contains(hierarchyFilter, true)
+        hierarchyFilter.isBlank() || obj.name.contains(hierarchyFilter, true) ||
+            obj.layer.title.contains(hierarchyFilter, true) || obj.role.name.contains(hierarchyFilter, true) ||
+            obj.tags.any { it.contains(hierarchyFilter, true) }
     }
     val layers = filtered.groupBy { it.layer }
     val rows = layers.filterKeys { it !in folders }.values.sumOf { it.size }
@@ -88,7 +97,9 @@ internal fun Workspace.hierarchyPanel(ui: Ui, area: Box) = with(ui) {
                 session.project.spritePath(obj.sprite.key)?.let {
                     thumbnail(s, it, obj, item.copy(x = item.x + 12f, w = 26f).centered(25f))
                 }
-                label(obj.name, item.x + 47f, item.cy, item.w - 84f, 14.5f,
+                val prefix = if (obj.parentId != null) "└ " else ""
+                val suffix = if (obj.zIndex != 0) " [z${obj.zIndex}]" else ""
+                label("$prefix${obj.name}$suffix", item.x + 47f, item.cy, item.w - 84f, 14.5f,
                     when { active -> Theme.accent; obj.visible -> Theme.text; else -> Theme.subtle })
                 feedback(item)
                 controls.hit(item, "Select ${obj.name}") {
@@ -126,7 +137,7 @@ internal fun Workspace.inspectorPanel(ui: Ui, area: Box) = with(ui) {
     tool(trash, "trash-2", "Delete object", size = 18f) { session.remove() }
     val list = Box(area.x, area.y + 49f, area.w, area.h - 49f)
     s.line(area.x, list.y, area.right, list.y, Theme.border)
-    scrollable(list, inspectorScroll, 430f) { top ->
+    scrollable(list, inspectorScroll, 590f) { top ->
         val left = area.x + 14f
         val span = area.w - 28f
         val name = Box(left, top + 7f, span, 48f)
@@ -182,7 +193,36 @@ internal fun Workspace.inspectorPanel(ui: Ui, area: Box) = with(ui) {
         }
         option(top + 253f, "Layer", obj.layer.title, Sheet.LAYER)
         option(top + 301f, "Role", obj.role.title, Sheet.ROLE)
-        val button = Box(left, top + 365f, col, 43f)
+        val parentLabel = obj.parentId?.let { pid -> session.scene.objects.find { it.id == pid }?.name } ?: "None"
+        option(top + 349f, "Parent", parentLabel, Sheet.PARENT)
+        val zRow = Box(left, top + 399f, span, 40f)
+        s.rect(zRow, Theme.bg, 7f)
+        s.rect(zRow.inset(.5f), Theme.border, 7f, 1f)
+        s.text("Z-Index", zRow.x + 12f, zRow.cy, 13f, Theme.muted, Weight.MEDIUM)
+        s.text("${obj.zIndex}", zRow.right - 12f, zRow.cy, 14f, Theme.text, align = Align.RIGHT)
+        feedback(zRow)
+        controls.hit(zRow, "Z-Index") {
+            studio.host.input("Z-Index (-999 to 999)", obj.zIndex.toString(), numeric = true) { input ->
+                val z = input.trim().toIntOrNull()
+                if (z == null) studio.inform("Enter an integer.")
+                else session.update(obj.copy(zIndex = z.coerceIn(-999, 999)))
+            }
+        }
+        val tagRow = Box(left, top + 448f, span, 40f)
+        s.rect(tagRow, Theme.bg, 7f)
+        s.rect(tagRow.inset(.5f), Theme.border, 7f, 1f)
+        s.text("Tags", tagRow.x + 12f, tagRow.cy, 13f, Theme.muted, Weight.MEDIUM)
+        label(if (obj.tags.isEmpty()) "Add tags…" else obj.tags.joinToString(", "),
+            tagRow.x + 54f, tagRow.cy, tagRow.w - 64f, 13f,
+            if (obj.tags.isEmpty()) Theme.subtle else Theme.text)
+        feedback(tagRow)
+        controls.hit(tagRow, "Edit tags") {
+            studio.host.input("Object tags (comma-separated)", obj.tags.joinToString(", ")) { input ->
+                val cleaned = input.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(8)
+                session.update(obj.copy(tags = cleaned))
+            }
+        }
+        val button = Box(left, top + 506f, col, 43f)
         button(button, "Front", "arrow-up", font = 14f) { session.reorder(true) }
         button(button.translate(col + 8f, 0f), "Back", "arrow-down", font = 14f) { session.reorder(false) }
     }

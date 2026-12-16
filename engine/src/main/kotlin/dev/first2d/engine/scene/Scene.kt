@@ -41,6 +41,9 @@ data class GameObject(
     val components: Components = Components(),
     val prefabId: String? = null,
     val id: String = UUID.randomUUID().toString(),
+    val parentId: String? = null,
+    val zIndex: Int = 0,
+    val tags: List<String> = emptyList(),
 )
 
 data class Scene(
@@ -67,8 +70,8 @@ data class Scene(
     }
 }
 
-/** Within each layer the last item is the front-most. Picking traverses the same order in reverse. */
-fun Scene.drawOrder(): List<GameObject> = objects.sortedBy { it.layer }
+/** Within each layer, sorted by zIndex then insertion order. Picking traverses the same order in reverse. */
+fun Scene.drawOrder(): List<GameObject> = objects.sortedWith(compareBy({ it.layer }, { it.zIndex }))
 
 fun Scene.pick(point: Point, margin: Float = 0f): GameObject? =
     drawOrder().lastOrNull { it.visible && it.transform.contains(point, margin) }
