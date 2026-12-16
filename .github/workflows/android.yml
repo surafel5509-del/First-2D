@@ -23,14 +23,22 @@ jobs:
           test -x "$sdkmanager"
           "$sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
       - name: Run JVM tests
-        run: ./gradlew :engine:test :projects:test :editor:test :export:test :kingdoms-core:test --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :engine:test :projects:test :editor:test :export:test :kingdoms-core:test --stacktrace 2>&1 | tee /tmp/gradle-test.log
       - name: Report Gradle test failures
         if: failure()
         run: |
           python3 - <<'PY'
-          import glob, os, zipfile, xml.etree.ElementTree as ET
+          import glob, os, re, zipfile, xml.etree.ElementTree as ET
+          summary = ['## Gradle diagnostics']
+          if os.path.exists('/tmp/gradle-test.log'):
+              lines = open('/tmp/gradle-test.log', errors='replace').read().splitlines()
+              errs = [l.strip() for l in lines if l.startswith('e: ') or 'FAILURE:' in l or 'What went wrong:' in l or l.startswith('> ') or 'FAILED' in l]
+              for l in errs[:45]:
+                  summary.append('- ' + l[:600])
+                  print('::error::' + l.replace('\n', ' ')[:500])
           reports = glob.glob('**/build/test-results/**/*.xml', recursive=True)
-          summary = ['## Gradle test diagnostics']
           for path in reports:
               try:
                   root = ET.parse(path).getroot()
@@ -40,18 +48,11 @@ jobs:
                   failure = case.find('failure')
                   if failure is not None:
                       detail = (failure.get('message') or failure.text or '').strip()
-                      summary.append(f"- **{case.get('classname')}.{case.get('name')}** ({path}): {detail[:900]}")
-          for path in glob.glob('player/build/outputs/apk/release/*.apk'):
-              with zipfile.ZipFile(path) as apk:
-                  icons = [name for name in apk.namelist() if 'game_icon' in name]
-                  resources = [name for name in apk.namelist() if name.startswith('res/')]
-              summary.append(f'- Player APK icon entries: {icons or "NONE"}; resource entries: {resources[:35]}')
-          text = chr(10).join(summary) if len(summary) > 1 else 'No JUnit failure XML found; inspect Gradle compilation/configuration output.'
+                      msg = f"{case.get('classname')}.{case.get('name')} ({path}): {detail[:500]}"
+                      summary.append('- **' + msg + '**')
+                      print('::error::' + msg.replace('\n', ' '))
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
-              f.write(text + chr(10))
-          for line in summary[1:]:
-              print('::error::' + line)
-          print(text)
+              f.write('\n'.join(summary) + '\n')
           PY
       - name: Assemble editor APK and embedded standalone player
         run: ./gradlew :app:assembleDebug --stacktrace
@@ -61,7 +62,19 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
           unzip -p "$apk" assets/player.bin | cmp - player/build/outputs/apk/release/player-release-unsigned.apk
       - name: Assemble Kingdoms of War debug APK and release AAB
-        run: ./gradlew :kingdoms:assembleDebug :kingdoms:bundleRelease --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :kingdoms:assembleDebug :kingdoms:bundleRelease --stacktrace 2>&1 | tee /tmp/kow-android.log
+      - name: Report Kingdoms Android failures
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import os
+          if os.path.exists('/tmp/kow-android.log'):
+              for l in open('/tmp/kow-android.log', errors='replace').read().splitlines():
+                  if l.startswith('e: ') or 'FAILURE:' in l or 'What went wrong:' in l or l.startswith('> ') or 'FAILED' in l:
+                      print('::error::' + l.strip()[:500])
+          PY
       - name: Verify Kingdoms of War debug APK signature
         run: |
           kow_apk=kingdoms/build/outputs/apk/debug/kingdoms-debug.apk
