@@ -470,10 +470,10 @@ internal fun KingdomsScreen.drawSettingsOverlay(ui: Ui) = with(ui) {
         s.text("Reset ALL progress permanently?", padX, area.bottom - 41f, 14f, KoWPalette.crimson, Weight.BOLD)
         fantasyButton(Box(area.right - 248f, area.bottom - 62f, 110f, 42f), "Cancel", "slate", fontSize = 13f) { showResetConfirm = false }
         fantasyButton(Box(area.right - 128f, area.bottom - 62f, 100f, 42f), "Confirm", "red", fontSize = 13f) {
-            state = host.resetKingdom()
+            val fresh = host.resetKingdom()
             activeClan = null
             showResetConfirm = false
-            commit(state, "Started a fresh kingdom!", SoundCue.UPGRADE)
+            commit(fresh, "Started a fresh kingdom!", SoundCue.UPGRADE)
             switchScreen(KowScreen.KINGDOM)
         }
     }

@@ -475,7 +475,7 @@ class KingdomsScreen(
         }
 
         // Normal bottom dock navigation
-        drawBottomDock(ui, now)
+        drawBottomDock(ui)
     }
 
     private fun handleKingdomTap(pt: Point, nowMs: Long) {
