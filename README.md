@@ -81,6 +81,13 @@ line-number gutter, undo/redo (`Ctrl+Z`/`Ctrl+Y`), indent with `Tab`, revert to 
 and `Ctrl+S` to save. Closing with unsaved changes is refused rather than silently discarded, and
 while it is open the scene cannot be edited and Play cannot start.
 
+On a phone, select an object and choose **Add Component → New script and attach**. Enter a
+name to create a starter Lua file under `Scripts/`, attach it, and open the script editor. Expand
+the object's **Script** section and tap **Edit script** to return to it. To create a reusable
+script without attaching it, choose **+ → New Lua script** in the Project dock. The keyboard icon
+in the script editor opens the phone's multiline text editor; confirm to apply the edit, then tap
+Save. Existing filenames are never overwritten. Attachment changes support scene undo/redo.
+
 The editor knows the API: **Tab** completes the identifier under the caret from the functions the
 runtime actually binds, showing each one's signature, and inserts the argument list only when you
 have not already started one. The gutter marks lines with an unclosed block or a call to a function

@@ -187,7 +187,7 @@ class ScriptEditor(val app: Studio) {
         border(area.x, area.y, area.w, area.h, Ink.EDGE)
         val bar = 44
         icon("file-code-2", area.x + 22, area.y + bar / 2, 17, Ink.BLUE)
-        text(current.path, area.x + 40, area.y + bar / 2, area.w - 260, Ink.TEXT, 14, true)
+        text(current.path, area.x + 40, area.y + bar / 2, area.w - 300, Ink.TEXT, 14, true)
         if (current.dirty) text("●", area.x + 10, area.y + bar / 2, 14, Ink.BLUE, 13)
         var rx = area.end - 12
         if (button("x", "Close   Esc", rx - 26, area.y + bar / 2 - 13, size = 17)) later {
@@ -199,6 +199,14 @@ class ScriptEditor(val app: Studio) {
         rx -= 34
         if (button("save", "Save   Ctrl+S", rx - 26, area.y + bar / 2 - 13, size = 17,
                 color = if (current.dirty) Ink.BLUE else Ink.SOFT)) later { save() }
+        rx -= 34
+        if (button("keyboard", "Edit with keyboard", rx - 26, area.y + bar / 2 - 13, size = 17)) later {
+            app.ask("Edit ${current.path}", current.text, true) { text ->
+                current.replaceAll(text)
+                refreshCompletions()
+                revealCaret()
+            }
+        }
         fill(area.x, area.y + bar, area.w, 1, Ink.EDGE)
         val status = when {
             message.isNotEmpty() -> message

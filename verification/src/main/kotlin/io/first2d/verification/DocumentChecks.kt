@@ -111,11 +111,47 @@ fun scriptEditorChecks(root: File) = suite("script editor") {
     revert.saved()
     check(!revert.dirty && revert.text == "Ykeep me") { "Save must keep the buffer and clear dirty" }
 
+    revert.insert("Z")
+    revert.revert()
+    check(revert.text == "Ykeep me") { "Revert must restore the last save, not the first version opened" }
+
     // Validation rejects what the editor must not write.
     check(io.first2d.editor.model.ScriptFile.validate("print(1)") == null)
     check(io.first2d.editor.model.ScriptFile.validate("a\u0000b") != null) { "NUL bytes must be rejected" }
     check(io.first2d.editor.model.ScriptFile.validate("x".repeat(300 * 1024)) != null) { "Oversize must be rejected" }
     check(io.first2d.editor.model.ScriptFile.validate("\n".repeat(5000)) != null) { "Too many lines must be rejected" }
+
+    // The phone's multiline editor is a single validated, undoable buffer edit.
+    val mobile = io.first2d.editor.model.ScriptFile("mobile.lua", "old\ntext")
+    mobile.replaceAll("new\r\ntext\n")
+    check(mobile.text == "new\ntext\n" && mobile.dirty) { "Multiline replacement failed" }
+    check(mobile.undoEdit() && mobile.text == "old\ntext") { "Multiline undo failed" }
+    check(mobile.redoEdit() && mobile.text == "new\ntext\n") { "Multiline redo failed" }
+    rejects { mobile.replaceAll("bad\u0000text") }
+    check(mobile.text == "new\ntext\n") { "Invalid text changed the buffer" }
+
+    val scratchAssets = java.nio.file.Files.createTempDirectory("f2d-script-assets").toFile()
+    try {
+        val path = io.first2d.editor.model.ScriptAssets.create(scratchAssets, "Player")
+        check(path == "Scripts/Player.lua") { "Unexpected new script path: $path" }
+        val created = scratchAssets.resolve(path)
+        check(created.readText().contains("function update(dt)")) { "Missing starter callback" }
+        rejects { io.first2d.editor.model.ScriptAssets.create(scratchAssets, "Player.lua") }
+        check(created.readText() == io.first2d.editor.model.ScriptAssets.TEMPLATE) { "Existing script overwritten" }
+        for (bad in listOf("../escape", "a/b", "", ".hidden")) {
+            rejects { io.first2d.editor.model.ScriptAssets.create(scratchAssets, bad) }
+        }
+        val doc = Document(io.first2d.project.ProjectStore(root).load())
+        val entity = doc.scene.entities.first()
+        val id = entity.id
+        val old = entity.script
+        doc.edit { entity.script = path }
+        check(doc.world[id]?.script == path) { "Script attachment failed" }
+        doc.undo()
+        check(doc.world[id]?.script == old) { "Undo attachment failed" }
+        doc.redo()
+        check(doc.world[id]?.script == path) { "Redo attachment failed" }
+    } finally { scratchAssets.deleteRecursively() }
 
     // Only existing, in-project text files can be opened. The sample ships real scripts to check with.
     val assets = root.resolve("assets")

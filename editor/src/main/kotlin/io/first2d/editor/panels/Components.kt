@@ -137,6 +137,7 @@ internal fun Inspector.components(e: Entity) {
     e.widget?.let { if (section("UI", "panels-top-left", Ink.BLUE) { e.widget = null }) data("Widget", it) { e.widget = it } }
     if (e.script.isNotEmpty() && section("Script", "file-code-2", Ink.CYAN) { e.script = "" }) {
         asset("Script", e.script, setOf("lua")) { e.script = it }
+        action("Edit script", "file-code-2") { ui.openScript(app, e.script) }
         gap()
     }
 }
@@ -145,6 +146,7 @@ internal fun Inspector.addComponent(e: Entity) {
     fun add(type: io.first2d.editor.ComponentType) = Option(type.title, type.icon) { doc.edit { type.add(e) } }
     ui.menu(buildList {
         io.first2d.editor.Components.registry.missing(e).forEach { add(it) }
+        add(Option("New script and attach", "file-code-2") { app.browser.newScript(e.id) })
         // Scripts are files, not registered types: the browser owns the list.
         app.browser.files.filter { it.endsWith(".lua") }.forEach { file ->
             add(Option("Script: ${file.substringAfterLast('/')}", "file-code-2") { doc.edit { e.script = file } })

@@ -171,10 +171,26 @@ class Browser(val app: Studio) {
     /** Opens a file in the script editor; doubles as the browser's text-file entry point. */
     fun open(path: String) = ui.openScript(app, path)
     private fun assetMenu() = ui.menu(listOf(
+        Option("New Lua script", "file-code-2") { newScript() },
         Option("Import asset", "download", ::import),
         Option("Search", "search") { app.ask("Search assets", query) { query = it; filter() } },
         Option("Refresh", "refresh-cw") { app.resources.clear(); refresh() }
     ))
+    /** Create a reusable script, optionally attach it to the current object and open it. */
+    fun newScript(attachTo: Int? = null) {
+        val document = doc
+        val scene = doc.scene
+        app.ask("New script name", "NewScript") { name ->
+            val path = io.first2d.editor.model.ScriptAssets.create(root, name)
+            refresh()
+            if (attachTo != null) {
+                val entity = if (doc === document && doc.scene === scene) doc.world[attachTo] else null
+                if (entity != null && app.player == null) doc.edit { entity.script = path }
+                else app.report("Script created, but object is no longer available")
+            }
+            open(path)
+        }
+    }
     private fun import() = app.host.pick { name, file -> app.attempt {
         val path = listOf(folder, name).filter { it.isNotEmpty() }.joinToString("/")
         Archive.checkPath("assets/$path")

@@ -25,7 +25,8 @@ class ScriptFile(val path: String, original: String) {
         if (lines.isEmpty()) lines.add("")
     }
 
-    val original = original.replace("\r\n", "\n").replace('\r', '\n')
+    var original = original.replace("\r\n", "\n").replace('\r', '\n')
+        private set
     val text: String get() = lines.joinToString("\n")
     val lineCount: Int get() = lines.size
     fun line(i: Int): String = lines.getOrElse(i) { "" }
@@ -58,6 +59,17 @@ class ScriptFile(val path: String, original: String) {
         val current = lines[row]
         lines[row] = current.substring(0, column) + plain + current.substring(column)
         column += plain.length
+    }
+
+    /** Replace the whole buffer as one undoable edit, for the native multiline editor. */
+    fun replaceAll(value: String) {
+        require(validate(value) == null) { validate(value) ?: "Invalid text" }
+        val normalized = value.replace("\r\n", "\n").replace('\r', '\n')
+        if (normalized == text) return
+        snapshot()
+        lines.clear()
+        lines.addAll(normalized.split('\n'))
+        caret(row, column)
     }
 
     /**
@@ -136,7 +148,7 @@ class ScriptFile(val path: String, original: String) {
     }
 
     /** Accepts whatever is on screen: the file is the source of truth and the dirty flag clears. */
-    fun saved() { dirty = false }
+    fun saved() { original = text; dirty = false }
 
     fun revert() {
         if (!dirty) return
